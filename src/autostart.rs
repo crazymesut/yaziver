@@ -47,8 +47,16 @@ pub fn set(on: bool) -> Result<()> {
 const KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
 
 #[cfg(windows)]
+fn reg() -> std::process::Command {
+    use std::os::windows::process::CommandExt;
+    let mut c = std::process::Command::new("reg");
+    c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    c
+}
+
+#[cfg(windows)]
 pub fn is_enabled() -> bool {
-    std::process::Command::new("reg")
+    reg()
         .args(["query", KEY, "/v", "YaziVer"])
         .output()
         .map(|o| o.status.success())
@@ -57,7 +65,7 @@ pub fn is_enabled() -> bool {
 
 #[cfg(windows)]
 pub fn set(on: bool) -> Result<()> {
-    let mut cmd = std::process::Command::new("reg");
+    let mut cmd = reg();
     if on {
         let exe = std::env::current_exe()?;
         let value = format!("\"{}\" app", exe.display());

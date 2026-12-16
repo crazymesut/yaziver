@@ -1,0 +1,20 @@
+{
+  "name": "yaziver",
+  "version": "0.2.0",
+  "description": "JavaScript client for YaziVer: silent printing from the browser to local and network printers",
+  "main": "assets/yaziver.js",
+  "types": "assets/yaziver.d.ts",
+  "files": [
+    "assets/yaziver.js",
+    "assets/yaziver.d.ts"
+  ],
+  "keywords": ["print", "silent-printing", "zpl", "esc-pos", "pdf", "label-printer", "websocket"],
+  "author": "Mesut KURT (https://mesutkurt.net)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/crazymesut/yaziver.git"
+  },
+  "homepage": "https://github.com/crazymesut/yaziver#readme",
+  "bugs": "https://github.com/crazymesut/yaziver/issues"
+}

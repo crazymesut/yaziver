@@ -1,5 +1,7 @@
 mod certs;
 mod config;
+mod history;
+mod printers_cfg;
 mod printing;
 mod protocol;
 mod security;
@@ -10,6 +12,8 @@ mod ui;
 mod autostart;
 #[cfg(any(windows, target_os = "macos"))]
 mod tray;
+#[cfg(any(windows, target_os = "macos"))]
+mod update;
 
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};

@@ -23,7 +23,7 @@ impl std::fmt::Display for UserError {
 
 impl std::error::Error for UserError {}
 
-fn user(code: &'static str, arg: impl ToString, message: impl Into<String>) -> anyhow::Error {
+pub(crate) fn user(code: &'static str, arg: impl ToString, message: impl Into<String>) -> anyhow::Error {
     UserError {
         code,
         arg: arg.to_string(),

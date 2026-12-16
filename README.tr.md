@@ -18,6 +18,8 @@ Web sayfanız  ──WebSocket──▶  YaziVer (kullanıcının bilgisayarı) 
 - PDF yazdırma: macOS/Linux'ta CUPS, Windows'ta SumatraPDF
 - Ham TCP (9100 portu) üzerinden ağ yazıcıları
 - Site bazında izin, Ed25519 imzalı istekler, isteğe bağlı siteye özel yazıcı
+- Yazıcı takma adları: site `etiket`e basar, hangi yazıcı olduğuna her bilgisayar kendi karar verir
+- Yazdırma geçmişi: ne basıldı, hangi siteden, basılamadıysa neden
 - 5 dilde yönetim sayfası: Türkçe, English, Deutsch, Français, Español
 - Bağımlılıksız JavaScript istemcisi ve Laravel örneği
 
@@ -64,6 +66,15 @@ Tüm sürümler ve checksum'lar [releases sayfasında](https://github.com/crazym
 
 ### macOS
 
+Homebrew ile:
+
+```bash
+brew tap crazymesut/yaziver https://github.com/crazymesut/yaziver
+brew install --cask yaziver
+```
+
+Ya da elle:
+
 1. `YaziVer.app` dosyasını `/Applications` içine taşıyıp açın. (`.app` yoksa: [macOS uygulamasını paketleme](#macos-uygulamasını-paketleme).)
 2. İlk açılışta YaziVer:
    - ayar dosyasını ve yerel bir sertifika oluşturur,
@@ -77,7 +88,7 @@ Uygulamayı ilk açılıştan *önce* kalıcı yerine taşıyın: açılışta b
 
 ### Windows
 
-1. `yaziver.exe` dosyasını [derleyin](#geliştirme), kalıcı bir klasöre koyup çift tıklayın.
+1. Zip'i indirip kalıcı bir klasöre açın ve `yaziver.exe` dosyasına çift tıklayın. Konsol penceresi olmadan, sistem tepsisinde çalışır. [Komut satırı](#komut-satırı) için aynı klasördeki `yaziver-cli.exe` dosyasını kullanın.
 2. PDF yazdırmak için [SumatraPDF](https://www.sumatrapdfreader.org/) portable sürümünü `SumatraPDF.exe` adıyla yanına koyun ya da ayarlarda `[pdf] sumatra_path` verin.
 
 Ham yazdırma için SumatraPDF gerekmez.
@@ -118,6 +129,24 @@ Menü çubuğundaki veya tepsideki yazıcı simgesine tıklayıp **My sites...**
 ### 4. Düzenleme, silme, test
 
 Siteler için **Düzenle** ve **Sil**, deneme çıktısı için **Test** kullanın. Değişiklikler hemen geçerli olur, yeniden başlatmak gerekmez. Kuralları değişen sitenin açık bağlantıları kapatılır.
+
+### 5. Yazıcı takma adları
+
+Aynı yazıcının iki bilgisayarda aynı adı taşıması nadirdir. **Yazıcılar** sekmesinde **Takma ad ekle**'ye tıklayın, `etiket` gibi bir ad yazın ve bu bilgisayarda hangi yazıcı olduğunu seçin. Siteniz her yerde `etiket`e basar:
+
+```js
+await pb.printRaw('etiket', zpl);
+```
+
+Site takma adı görür, arkasındaki yazıcıyı görmez. Bir yazıcıya kilitli site, yalnızca o yazıcının takma adlarını kullanabilir.
+
+### 6. Ağ yazıcıları
+
+**Yazıcılar** sekmesinde **Yazıcı ekle**'ye tıklayın, ad ve IP adresini yazın (port yazılmazsa 9100). **Bağlantıyı dene**, hiçbir şey basmadan adresi kontrol eder. Yeniden başlatmak gerekmez.
+
+### 7. Yazdırma geçmişi
+
+**Geçmiş** sekmesi son işleri listeler: saat, site, yazıcı ve basılamadıysa hatası. Ayar dosyasının yanındaki `history.jsonl` dosyasında tutulur, basılan içeriği barındırmaz.
 
 ## Web sitenizi bağlama (Laravel)
 
@@ -177,6 +206,34 @@ Laravel kullanmıyor musunuz? Ed25519 imzası üretebilen her backend olur. Bkz.
 
 ## JavaScript API
 
+### İstemciyi ekleme
+
+[assets/yaziver.js](assets/yaziver.js) dosyasını projenize kopyalayın ya da npm'den kurun (TypeScript tipleri dahil):
+
+```bash
+npm i yaziver
+```
+
+```js
+import YaziVer from 'yaziver';
+```
+
+### YaziVer kurulu mu?
+
+```js
+const durum = await YaziVer.check();
+
+if (!durum.available) {
+  if (durum.reason === 'origin_rejected') {
+    mesajGoster('Bu siteyi YaziVer\'e ekleyin: Sitelerim → Ekle');
+  } else {
+    mesajGoster(`YaziVer'i başlatın ya da indirin: ${durum.downloadUrl}`);
+  }
+}
+```
+
+`check()` hata fırlatmaz. `reason` değeri `not_running` (kurulu değil ya da başlatılmamış; tarayıcı ikisini ayırt edemez) veya `origin_rejected` olur.
+
 ### İstemci oluşturma
 
 ```js
@@ -198,12 +255,13 @@ Varsayılan adresler, sırasıyla: `wss://localhost:8181/ws`, `ws://localhost:81
 | `connected` | Soket açıkken `true` (özellik) |
 | `on(event, fn)` | Olaya abone olur (`hello`, `close`). Zincirlenebilir |
 | `getInfo()` | `{ name, version, os, arch }` |
-| `listPrinters()` | `[{ name, kind, isDefault, address? }]`; `kind` değeri `system` veya `network` |
+| `listPrinters()` | `[{ name, kind, isDefault, address? }]`; `kind` değeri `system`, `network` veya `alias` |
 | `getDefaultPrinter()` | Yazıcı adı veya `null`. Site bir yazıcıya kilitliyse o yazıcı |
 | `printRaw(printer, data, opts?)` | `{ printer, bytes, copies, jobId? }` |
 | `printPdf(printer, pdf, opts?)` | `{ printer, bytes, copies, jobId? }` |
 | `printPdfUrl(printer, url, opts?)` | PDF'i aynı sitenin çerezleriyle indirir, sonra basar |
 | `call(name, params)` | Düşük seviye protokol çağrısı |
+| `YaziVer.check(opts?)` | Statik. `{ available: true, version }` ya da `{ available: false, reason, downloadUrl }` |
 
 ### Seçenekler
 
@@ -372,6 +430,7 @@ listen = "127.0.0.1:8182"
 max_message_mb = 64
 max_clock_skew_secs = 300
 allow_direct_network = false
+check_updates = true
 
 [tls]
 enabled = true
@@ -389,6 +448,10 @@ printer = "Zebra"
 [[network_printers]]
 name = "Depo-Zebra"
 address = "192.168.1.50:9100"
+
+[[aliases]]
+name = "etiket"
+printer = "Depo-Zebra"
 ```
 
 Yukarıdaki `public_key` örnektir; gerçeğini kullanın (`yaziver keygen`).
@@ -399,6 +462,7 @@ Yukarıdaki `public_key` örnektir; gerçeğini kullanın (`yaziver keygen`).
 | `max_message_mb` | `64` | Tek mesajın en büyük boyutu, 1-1024 MB. Çok büyük PDF'ler için artırın |
 | `max_clock_skew_secs` | `300` | İmzalı isteklerde izin verilen saat farkı, en az 10 saniye |
 | `allow_direct_network` | `false` | Sitenin gönderdiği herhangi bir `tcp://host:port` adresine basmaya izin verir |
+| `check_updates` | `true` | Tepsi uygulaması günde bir kez GitHub'a yeni sürüm var mı diye sorar |
 | `tls.enabled` | `true` | `wss://` sunucusunu çalıştırır |
 | `tls.listen` | `127.0.0.1:8181` | `wss://` sunucusunun adresi |
 | `tls.cert`, `tls.key` | boş | Üretilen yerine kendi sertifikanızı kullanır. İkisi birlikte verilir |
@@ -409,12 +473,14 @@ Yukarıdaki `public_key` örnektir; gerçeğini kullanın (`yaziver keygen`).
 | `sites[].printer` | boş | Siteyi bu yazıcıya kilitler. Boşsa tüm yazıcılar |
 | `network_printers[].name` | zorunlu | Sitelerin yazıcıya hitap ettiği ad |
 | `network_printers[].address` | zorunlu | `host:port` |
+| `aliases[].name` | zorunlu | Sitelerin bastığı ad |
+| `aliases[].printer` | zorunlu | Bu bilgisayarda karşılık geldiği sistem ya da ağ yazıcısı |
 
 Dosyada hiç `sites` yoksa iki varsayılan `localhost` kaydı geçerlidir.
 
 `origin` içinde `*`; protokolün, tek bir alt alan adı seviyesinin ya da portun yerine geçer: `*://localhost:*`, `https://*.mesutkurt.net`. `https://*.mesutkurt.net`; `https://mesutkurt.net` ya da `https://a.b.mesutkurt.net` ile eşleşmez. Eşleşen ilk kayıt geçerlidir.
 
-Site değişiklikleri çalışırken algılanır. Diğer tüm ayarlar için yeniden başlatın.
+Siteler, ağ yazıcıları ve takma adlar çalışırken algılanır. Adresler, TLS, `max_message_mb` ve `max_clock_skew_secs` için yeniden başlatın.
 
 ## HTTPS / wss ve sertifikalar
 
@@ -513,7 +579,7 @@ codesign --force -s - "$APP"   # ad-hoc imza
 
 ## Lisans
 
-MIT
+[MIT](LICENSE)
 
 ## Yapımcı
 

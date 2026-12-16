@@ -1,4 +1,4 @@
-/*! YaziVer JS istemcisi v0.1.0 — MIT
+/*! YaziVer JS istemcisi v0.2.0 — MIT
  *
  * Usage:
  *   const pb = new YaziVer({ signer: async (msg) => (await fetch(...)).signature });
@@ -265,7 +265,28 @@
   }
 
   YaziVer.Error = YaziVerError;
-  YaziVer.version = '0.1.0';
+  YaziVer.version = '0.2.0';
+  YaziVer.downloadUrl = 'https://github.com/crazymesut/yaziver/releases/latest';
+
+  /**
+   * Checks whether YaziVer is running on this computer and accepts this site. Never throws.
+   * Resolves with { available: true, version } or { available: false, reason, downloadUrl },
+   * where reason is 'not_running' (not installed or not started) or 'origin_rejected'.
+   */
+  YaziVer.check = async function (opts) {
+    var pb = new YaziVer(opts);
+    try {
+      var info = await pb.connect();
+      pb.disconnect();
+      return { available: true, version: info.version };
+    } catch (e) {
+      return {
+        available: false,
+        reason: e.code === 'origin_rejected' ? 'origin_rejected' : 'not_running',
+        downloadUrl: YaziVer.downloadUrl
+      };
+    }
+  };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = YaziVer;
   global.YaziVer = YaziVer;

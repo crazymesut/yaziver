@@ -26,9 +26,16 @@ const MAX_IN_FLIGHT: usize = 4;
 const RENEW_CHECK_EVERY: Duration = Duration::from_secs(6 * 3600);
 
 pub struct AppState {
-    pub cfg: Config,
+    cfg: std::sync::RwLock<Arc<Config>>,
     pub security: Security,
     allowed_hosts: Vec<String>,
+}
+
+impl AppState {
+    /// The current config. Printers and aliases change while running.
+    pub fn cfg(&self) -> Arc<Config> {
+        self.cfg.read().unwrap().clone()
+    }
 }
 
 pub async fn run(cfg: Config, path: std::path::PathBuf) -> Result<()> {
@@ -43,7 +50,7 @@ pub async fn run(cfg: Config, path: std::path::PathBuf) -> Result<()> {
         }
     }
     let state = Arc::new(AppState {
-        cfg: cfg.clone(),
+        cfg: std::sync::RwLock::new(Arc::new(cfg.clone())),
         security,
         allowed_hosts,
     });
@@ -94,8 +101,19 @@ async fn watch_config(st: Arc<AppState>, path: std::path::PathBuf) {
         if last.is_none() {
             continue;
         }
-        match Config::load(&path).and_then(|c| st.security.reload(&c)) {
-            Ok(()) => info!("site list reloaded"),
+        let applied = Config::load(&path).and_then(|mut c| {
+            st.security.reload(&c)?;
+            // These are bound at startup and need a restart.
+            let old = st.cfg();
+            c.listen = old.listen;
+            c.tls = old.tls.clone();
+            c.max_message_mb = old.max_message_mb;
+            c.max_clock_skew_secs = old.max_clock_skew_secs;
+            *st.cfg.write().unwrap() = Arc::new(c);
+            Ok(())
+        });
+        match applied {
+            Ok(()) => info!("sites, printers and aliases reloaded"),
             Err(e) => error!("could not reload config, keeping previous settings: {e:#}"),
         }
     }
@@ -209,8 +227,8 @@ async fn index(State(st): State<Arc<AppState>>) -> Json<serde_json::Value> {
     Json(json!({
         "name": "YaziVer",
         "version": env!("CARGO_PKG_VERSION"),
-        "ws": format!("ws://localhost:{}/ws", st.cfg.listen.port()),
-        "wss": st.cfg.tls.enabled.then(|| format!("wss://localhost:{}/ws", st.cfg.tls.listen.port())),
+        "ws": format!("ws://localhost:{}/ws", st.cfg().listen.port()),
+        "wss": st.cfg().tls.enabled.then(|| format!("wss://localhost:{}/ws", st.cfg().tls.listen.port())),
     }))
 }
 
@@ -235,7 +253,7 @@ async fn ws_handler(
         .and_then(|v| v.to_str().ok())
         .unwrap_or("")
         .to_string();
-    let max = st.cfg.max_message_mb * 1024 * 1024;
+    let max = st.cfg().max_message_mb * 1024 * 1024;
     let ws = ws.max_message_size(max).max_frame_size(max);
 
     let Some(site) = st.security.site_for_origin(&origin) else {

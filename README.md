@@ -18,6 +18,8 @@ Your web page  ──WebSocket──▶  YaziVer (user's computer)  ──▶  U
 - PDF printing: CUPS on macOS/Linux, SumatraPDF on Windows
 - Network printers over raw TCP (port 9100)
 - Per-site permission, Ed25519-signed requests, optional per-site printer lock
+- Printer aliases: a site prints to `label`, each computer decides which printer that is
+- Print history: what was printed, from which site, and why a job failed
 - Management page in 5 languages: English, Türkçe, Deutsch, Français, Español
 - Dependency-free JavaScript client and a Laravel example
 
@@ -64,6 +66,15 @@ All versions and checksums are on the [releases page](https://github.com/crazyme
 
 ### macOS
 
+With Homebrew:
+
+```bash
+brew tap crazymesut/yaziver https://github.com/crazymesut/yaziver
+brew install --cask yaziver
+```
+
+Or manually:
+
 1. Move `YaziVer.app` to `/Applications` and open it. (No `.app`? See [Building the macOS app](#building-the-macos-app).)
 2. On first launch YaziVer:
    - creates its config file and a local certificate,
@@ -77,7 +88,7 @@ Move the app to its final location *before* the first launch: start at login rec
 
 ### Windows
 
-1. [Build](#development) `yaziver.exe`, put it in a permanent folder and double-click it.
+1. Download and extract the zip into a permanent folder, then double-click `yaziver.exe`. It runs in the system tray, without a console window. For the [command line](#command-line), use `yaziver-cli.exe` from the same folder.
 2. For PDF printing, put the portable [SumatraPDF](https://www.sumatrapdfreader.org/) next to it as `SumatraPDF.exe`, or set `[pdf] sumatra_path` in the config.
 
 Raw printing does not need SumatraPDF.
@@ -118,6 +129,24 @@ Click **Add**, enter the same address, paste the public key and choose a printer
 ### 4. Edit, delete, test
 
 Use **Edit** and **Delete** on a site, and **Test** to print a test page. Changes apply immediately, no restart. Open connections of a site whose rules changed are closed.
+
+### 5. Printer aliases
+
+The same printer is rarely called the same thing on two computers. On the **Printers** tab, click **Add alias**, enter a name such as `label` and choose the printer it stands for on this computer. Your website then prints to `label` everywhere:
+
+```js
+await pb.printRaw('label', zpl);
+```
+
+A site sees the alias name, not the printer behind it. A site that is locked to a printer can use only the aliases of that printer.
+
+### 6. Network printers
+
+On the **Printers** tab, click **Add printer**, enter a name and the IP address (port 9100 if omitted). **Test connection** checks the address without printing anything. No restart is needed.
+
+### 7. Print history
+
+The **History** tab lists recent jobs: time, site, printer, and the error if a job failed. It is stored in `history.jsonl` next to the config file and contains no printed content.
 
 ## Connecting your website (Laravel)
 
@@ -177,6 +206,34 @@ Not using Laravel? Any backend that can create an Ed25519 signature works. See [
 
 ## JavaScript API
 
+### Getting the client
+
+Copy [assets/yaziver.js](assets/yaziver.js) into your project, or install it from npm (TypeScript types included):
+
+```bash
+npm i yaziver
+```
+
+```js
+import YaziVer from 'yaziver';
+```
+
+### Is YaziVer there?
+
+```js
+const status = await YaziVer.check();
+
+if (!status.available) {
+  if (status.reason === 'origin_rejected') {
+    showMessage('Add this site in YaziVer: My sites → Add');
+  } else {
+    showMessage(`Start YaziVer, or download it: ${status.downloadUrl}`);
+  }
+}
+```
+
+`check()` never throws. `reason` is `not_running` (not installed or not started; a browser cannot tell these apart) or `origin_rejected`.
+
 ### Creating a client
 
 ```js
@@ -198,12 +255,13 @@ Default URLs, in order: `wss://localhost:8181/ws`, `ws://localhost:8182/ws`, `ws
 | `connected` | `true` while the socket is open (property) |
 | `on(event, fn)` | Subscribes to an event (`hello`, `close`). Chainable |
 | `getInfo()` | `{ name, version, os, arch }` |
-| `listPrinters()` | `[{ name, kind, isDefault, address? }]`; `kind` is `system` or `network` |
+| `listPrinters()` | `[{ name, kind, isDefault, address? }]`; `kind` is `system`, `network` or `alias` |
 | `getDefaultPrinter()` | Printer name or `null`. If the site is locked to a printer, that printer |
 | `printRaw(printer, data, opts?)` | `{ printer, bytes, copies, jobId? }` |
 | `printPdf(printer, pdf, opts?)` | `{ printer, bytes, copies, jobId? }` |
 | `printPdfUrl(printer, url, opts?)` | Downloads the PDF with same-origin cookies, then prints it |
 | `call(name, params)` | Low-level protocol call |
+| `YaziVer.check(opts?)` | Static. `{ available: true, version }` or `{ available: false, reason, downloadUrl }` |
 
 ### Options
 
@@ -372,6 +430,7 @@ listen = "127.0.0.1:8182"
 max_message_mb = 64
 max_clock_skew_secs = 300
 allow_direct_network = false
+check_updates = true
 
 [tls]
 enabled = true
@@ -389,6 +448,10 @@ printer = "Zebra"
 [[network_printers]]
 name = "Warehouse-Zebra"
 address = "192.168.1.50:9100"
+
+[[aliases]]
+name = "label"
+printer = "Warehouse-Zebra"
 ```
 
 The `public_key` above is a placeholder; use a real one (`yaziver keygen`).
@@ -399,6 +462,7 @@ The `public_key` above is a placeholder; use a real one (`yaziver keygen`).
 | `max_message_mb` | `64` | Maximum size of one message, 1-1024 MB. Raise it for very large PDFs |
 | `max_clock_skew_secs` | `300` | Allowed clock difference for signed requests, at least 10 seconds |
 | `allow_direct_network` | `false` | Allow printing to any `tcp://host:port` sent by a site |
+| `check_updates` | `true` | The tray app asks GitHub once a day whether a newer version exists |
 | `tls.enabled` | `true` | Run the `wss://` server |
 | `tls.listen` | `127.0.0.1:8181` | Address of the `wss://` server |
 | `tls.cert`, `tls.key` | unset | Use your own certificate instead of the generated one. Set both |
@@ -409,12 +473,14 @@ The `public_key` above is a placeholder; use a real one (`yaziver keygen`).
 | `sites[].printer` | unset | Lock the site to this printer. Unset means all printers |
 | `network_printers[].name` | required | Name that sites use to address the printer |
 | `network_printers[].address` | required | `host:port` |
+| `aliases[].name` | required | Name that sites print to |
+| `aliases[].printer` | required | System or network printer it stands for on this computer |
 
 If the file has no `sites` at all, the two default `localhost` entries apply.
 
 In `origin`, `*` matches the scheme, one subdomain level or the port: `*://localhost:*`, `https://*.mesutkurt.net`. `https://*.mesutkurt.net` does not match `https://mesutkurt.net` or `https://a.b.mesutkurt.net`. The first matching entry wins.
 
-Site changes are picked up while running. All other settings need a restart.
+Sites, network printers and aliases are picked up while running. Addresses, TLS, `max_message_mb` and `max_clock_skew_secs` need a restart.
 
 ## HTTPS / wss and certificates
 
@@ -513,7 +579,7 @@ The result is for the architecture you build on.
 
 ## License
 
-MIT
+[MIT](LICENSE)
 
 ## Author
 

@@ -19,6 +19,9 @@ pub struct Config {
     pub max_clock_skew_secs: i64,
     #[serde(default)]
     pub allow_direct_network: bool,
+    #[serde(default = "yes")]
+    #[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))] // only the tray app checks
+    pub check_updates: bool,
     #[serde(default)]
     pub tls: TlsConfig,
     #[serde(default)]
@@ -27,6 +30,8 @@ pub struct Config {
     pub sites: Vec<SiteConfig>,
     #[serde(default)]
     pub network_printers: Vec<NetworkPrinter>,
+    #[serde(default)]
+    pub aliases: Vec<Alias>,
 
     /// Directory of the config file (certificates live in `certs/` below it).
     #[serde(skip)]
@@ -69,6 +74,14 @@ pub struct SiteConfig {
 pub struct NetworkPrinter {
     pub name: String,
     pub address: String,
+}
+
+/// A name that sites can print to, mapped to a printer of this computer.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Alias {
+    pub name: String,
+    pub printer: String,
 }
 
 fn yes() -> bool {
@@ -116,10 +129,12 @@ impl Default for Config {
             max_message_mb: default_max_message_mb(),
             max_clock_skew_secs: default_skew(),
             allow_direct_network: false,
+            check_updates: true,
             tls: TlsConfig::default(),
             pdf: PdfConfig::default(),
             sites: default_sites(),
             network_printers: Vec::new(),
+            aliases: Vec::new(),
             base_dir: PathBuf::from("."),
         }
     }
@@ -197,7 +212,29 @@ impl Config {
                 bail!("{}: address must be in 'host:port' form", p.name);
             }
         }
+        for (i, a) in self.aliases.iter().enumerate() {
+            let name = &a.name;
+            if name.trim().is_empty() || name.starts_with("tcp://") || a.printer.trim().is_empty() {
+                bail!("aliases: '{name}' needs a name (not tcp://) and a printer");
+            }
+            if self.aliases[..i].iter().any(|x| &x.name == name)
+                || self.network_printers.iter().any(|p| &p.name == name)
+            {
+                bail!("aliases: the name '{name}' is already used");
+            }
+            if self.aliases.iter().any(|x| x.name == a.printer) {
+                bail!("aliases: '{name}' cannot point to another alias");
+            }
+        }
         Ok(())
+    }
+
+    /// The printer an alias stands for, or the name itself.
+    pub fn resolve_alias<'a>(&'a self, name: &'a str) -> &'a str {
+        self.aliases
+            .iter()
+            .find(|a| a.name == name)
+            .map_or(name, |a| a.printer.as_str())
     }
 }
 
@@ -314,6 +351,7 @@ mod tests {
         assert_eq!(t.max_message_mb, d.max_message_mb);
         assert_eq!(t.max_clock_skew_secs, d.max_clock_skew_secs);
         assert_eq!(t.allow_direct_network, d.allow_direct_network);
+        assert_eq!(t.check_updates, d.check_updates);
         assert_eq!(t.tls.enabled, d.tls.enabled);
         assert_eq!(t.tls.listen, d.tls.listen);
         assert_eq!(t.sites, d.sites);

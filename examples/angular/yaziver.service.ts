@@ -8,7 +8,7 @@ import { Injectable } from '@angular/core';
 
 export interface Printer {
   name: string;
-  kind: 'system' | 'network';
+  kind: 'system' | 'network' | 'alias';
   isDefault: boolean;
   address?: string;
 }

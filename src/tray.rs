@@ -1,6 +1,6 @@
 //! Tray icon and menu (macOS menu bar / Windows notification area).
 
-use crate::{autostart, certs, config, config::Config, server, ui};
+use crate::{autostart, certs, config, config::Config, server, ui, update};
 use anyhow::Result;
 use std::path::{Path, PathBuf};
 use tao::event::{Event, StartCause};
@@ -11,6 +11,7 @@ use tray_icon::{Icon, TrayIconBuilder};
 enum UserEvent {
     Menu(MenuEvent),
     ServerStopped(String),
+    UpdateAvailable(String),
 }
 
 pub fn run(path: PathBuf, custom_config: bool) -> Result<()> {
@@ -37,6 +38,19 @@ pub fn run(path: PathBuf, custom_config: bool) -> Result<()> {
     let (base, token) = rt.block_on(ui::start(path.clone()))?;
     let cfg = Config::load(&path)?;
     let proxy = event_loop.create_proxy();
+    let update_proxy = event_loop.create_proxy();
+    let update_path = path.clone();
+    std::thread::spawn(move || loop {
+        // Re-read the config each time, so turning the check off needs no restart.
+        if Config::load(&update_path).is_ok_and(|c| c.check_updates) {
+            if let Some(v) = update::newer_version() {
+                if update_proxy.send_event(UserEvent::UpdateAvailable(v)).is_err() {
+                    return;
+                }
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_secs(24 * 3600));
+    });
     rt.spawn(async move {
         if let Err(e) = server::run(cfg, path).await {
             tracing::error!("{e:#}");
@@ -48,6 +62,8 @@ pub fn run(path: PathBuf, custom_config: bool) -> Result<()> {
     let sites = MenuItem::new("My sites...", true, None);
     let auto = CheckMenuItem::new("Start at login", true, autostart::is_enabled(), None);
     let quit = MenuItem::new("Quit", true, None);
+    let update_item = MenuItem::new("", true, None);
+    let mut update_shown = false;
     let menu = Menu::new();
     menu.append_items(&[
         &status,
@@ -59,6 +75,7 @@ pub fn run(path: PathBuf, custom_config: bool) -> Result<()> {
     ])?;
 
     let mut tray = None;
+    let menu_handle = menu.clone();
     let mut menu = Some(menu);
     event_loop.run(move |event, _, flow| {
         let _keep = &rt;
@@ -86,9 +103,17 @@ pub fn run(path: PathBuf, custom_config: bool) -> Result<()> {
             Event::UserEvent(UserEvent::ServerStopped(e)) => {
                 status.set_text(format!("○ Not running: {}", e.chars().take(90).collect::<String>()));
             }
+            Event::UserEvent(UserEvent::UpdateAvailable(v)) => {
+                update_item.set_text(format!("New version available: v{v}"));
+                if !update_shown {
+                    update_shown = menu_handle.insert(&update_item, 1).is_ok();
+                }
+            }
             Event::UserEvent(UserEvent::Menu(e)) => {
                 let open = |tab: &str| open_browser(&format!("{base}#{token}:{tab}"));
-                if e.id == sites.id() {
+                if e.id == update_item.id() {
+                    open_browser(update::PAGE);
+                } else if e.id == sites.id() {
                     open("sites");
                 } else if e.id == auto.id() {
                     if let Err(err) = autostart::set(auto.is_checked()) {

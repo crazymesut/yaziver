@@ -5,7 +5,7 @@
 //! the menu, so websites cannot add themselves to the allowlist.
 
 use crate::config::Config;
-use crate::{printing, sites};
+use crate::{history, printers_cfg, printing, sites};
 use anyhow::{anyhow, Result};
 use axum::extract::{Request, State};
 use axum::http::{header::HOST, StatusCode};
@@ -47,6 +47,14 @@ pub async fn start(path: PathBuf) -> Result<(String, String)> {
         .route("/api/sites", post(list))
         .route("/api/printers", post(printers))
         .route("/api/test", post(test_print))
+        .route("/api/config", post(printer_config))
+        .route("/api/network/add", post(network_add))
+        .route("/api/network/remove", post(network_remove))
+        .route("/api/network/probe", post(network_probe))
+        .route("/api/alias/set", post(alias_set))
+        .route("/api/alias/remove", post(alias_remove))
+        .route("/api/history", post(history_list))
+        .route("/api/history/clear", post(history_clear))
         .layer(middleware::from_fn_with_state(ui.clone(), token_guard));
     let app = Router::new()
         .route(
@@ -166,6 +174,78 @@ async fn printers(State(ui): State<Ui>) -> Response {
         Ok(serde_json::to_value(p)?)
     };
     out(r.await)
+}
+
+async fn printer_config(State(ui): State<Ui>) -> Response {
+    out(Config::load(&ui.path).map(|c| {
+        json!({
+            "network": c.network_printers.iter().map(|p| json!({ "name": p.name, "address": p.address })).collect::<Vec<_>>(),
+            "aliases": c.aliases.iter().map(|a| json!({ "name": a.name, "printer": a.printer })).collect::<Vec<_>>(),
+        })
+    }))
+}
+
+#[derive(Deserialize)]
+struct Named {
+    name: String,
+}
+#[derive(Deserialize)]
+struct NetworkAdd {
+    name: String,
+    address: String,
+}
+#[derive(Deserialize)]
+struct Probe {
+    address: String,
+}
+#[derive(Deserialize)]
+struct AliasSet {
+    name: String,
+    printer: String,
+}
+
+async fn network_add(State(ui): State<Ui>, Json(b): Json<NetworkAdd>) -> Response {
+    let _g = ui.lock.lock().await;
+    out(printers_cfg::add_network(&ui.path, &b.name, &b.address).map(|_| json!({})))
+}
+
+async fn network_remove(State(ui): State<Ui>, Json(b): Json<Named>) -> Response {
+    let _g = ui.lock.lock().await;
+    out(printers_cfg::remove_network(&ui.path, &b.name).map(|_| json!({})))
+}
+
+/// Checks that something accepts connections at the address. Prints nothing.
+async fn network_probe(Json(b): Json<Probe>) -> Response {
+    let r = async {
+        let addr = printers_cfg::normalize_address(&b.address)?;
+        let connect = tokio::net::TcpStream::connect(addr.clone());
+        match tokio::time::timeout(std::time::Duration::from_secs(5), connect).await {
+            Ok(Ok(_)) => Ok(json!({ "address": addr })),
+            _ => Err(sites::user("unreachable", &addr, format!("could not connect to {addr}"))),
+        }
+    };
+    out(r.await)
+}
+
+async fn alias_set(State(ui): State<Ui>, Json(b): Json<AliasSet>) -> Response {
+    let _g = ui.lock.lock().await;
+    out(printers_cfg::set_alias(&ui.path, &b.name, &b.printer).map(|_| json!({})))
+}
+
+async fn alias_remove(State(ui): State<Ui>, Json(b): Json<Named>) -> Response {
+    let _g = ui.lock.lock().await;
+    out(printers_cfg::remove_alias(&ui.path, &b.name).map(|_| json!({})))
+}
+
+async fn history_list(State(ui): State<Ui>) -> Response {
+    out(Config::load(&ui.path).map(|c| json!(history::read(&c.base_dir))))
+}
+
+async fn history_clear(State(ui): State<Ui>) -> Response {
+    out(Config::load(&ui.path).and_then(|c| {
+        history::clear(&c.base_dir)?;
+        Ok(json!({}))
+    }))
 }
 
 #[derive(Deserialize)]
