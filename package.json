@@ -1,6 +1,6 @@
 {
   "name": "yaziver",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "JavaScript client for YaziVer: silent printing from the browser to local and network printers",
   "main": "assets/yaziver.js",
   "types": "assets/yaziver.d.ts",

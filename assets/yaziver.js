@@ -1,4 +1,4 @@
-/*! YaziVer JS istemcisi v0.2.0 — MIT
+/*! YaziVer JS istemcisi v0.2.1 — MIT
  *
  * Usage:
  *   const pb = new YaziVer({ signer: async (msg) => (await fetch(...)).signature });
@@ -265,7 +265,7 @@
   }
 
   YaziVer.Error = YaziVerError;
-  YaziVer.version = '0.2.0';
+  YaziVer.version = '0.2.1';
   YaziVer.downloadUrl = 'https://github.com/crazymesut/yaziver/releases/latest';
 
   /**
