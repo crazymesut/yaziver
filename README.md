@@ -248,6 +248,19 @@ PDF options are passed to CUPS as `-o key=value` and to SumatraPDF as `-print-se
 
 A PDF sent to a **network** printer is streamed as is, so the printer itself must understand PDF, and `options` are not applied.
 
+### Framework examples
+
+Ready-to-copy files. Each one has its setup steps at the top; all of them use [assets/yaziver.js](assets/yaziver.js). The Angular component comes with [its service](examples/angular/yaziver.service.ts).
+
+| Framework | File |
+|---|---|
+| HTML | [examples/html/index.html](examples/html/index.html) |
+| JavaScript (ES module) | [examples/javascript/print.js](examples/javascript/print.js) |
+| Vue 3 | [examples/vue/YaziVerPrint.vue](examples/vue/YaziVerPrint.vue) |
+| React | [examples/react/YaziVerPrint.jsx](examples/react/YaziVerPrint.jsx) |
+| Angular 17+ | [examples/angular/yaziver-print.component.ts](examples/angular/yaziver-print.component.ts) |
+| Laravel | [examples/laravel/print-example.blade.php](examples/laravel/print-example.blade.php) |
+
 ## WebSocket protocol
 
 You only need this if you are not using `yaziver.js`. Connect to `ws://127.0.0.1:8182/ws`. Messages are JSON text frames.
@@ -495,7 +508,7 @@ The result is for the architecture you build on.
 | `assets/yaziver.js` | JavaScript client |
 | `assets/ui.html`, `assets/demo.html` | Management and demo pages, embedded in the binary |
 | `assets/icons/` | App, tray and Windows icons |
-| `examples/laravel/` | Signing controller and Blade example |
+| `examples/` | HTML, JavaScript, Vue, React, Angular and Laravel examples |
 | `config.example.toml` | Config template, also embedded in the binary |
 
 ## License

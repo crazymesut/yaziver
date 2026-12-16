@@ -248,6 +248,19 @@ PDF seçenekleri CUPS'a `-o key=value`, SumatraPDF'e `-print-settings` olarak ge
 
 **Ağ** yazıcısına gönderilen PDF olduğu gibi iletilir; yazıcının PDF anlaması gerekir ve `options` uygulanmaz.
 
+### Framework örnekleri
+
+Kopyalayıp kullanabileceğiniz dosyalar. Kurulum adımları her dosyanın başında yazar; hepsi [assets/yaziver.js](assets/yaziver.js) dosyasını kullanır. Angular component’i [servisiyle](examples/angular/yaziver.service.ts) birlikte gelir.
+
+| Framework | Dosya |
+|---|---|
+| HTML | [examples/html/index.html](examples/html/index.html) |
+| JavaScript (ES module) | [examples/javascript/print.js](examples/javascript/print.js) |
+| Vue 3 | [examples/vue/YaziVerPrint.vue](examples/vue/YaziVerPrint.vue) |
+| React | [examples/react/YaziVerPrint.jsx](examples/react/YaziVerPrint.jsx) |
+| Angular 17+ | [examples/angular/yaziver-print.component.ts](examples/angular/yaziver-print.component.ts) |
+| Laravel | [examples/laravel/print-example.blade.php](examples/laravel/print-example.blade.php) |
+
 ## WebSocket protokolü
 
 Buna yalnızca `yaziver.js` kullanmıyorsanız ihtiyacınız var. `ws://127.0.0.1:8182/ws` adresine bağlanın. Mesajlar JSON metin çerçeveleridir.
@@ -495,7 +508,7 @@ codesign --force -s - "$APP"   # ad-hoc imza
 | `assets/yaziver.js` | JavaScript istemcisi |
 | `assets/ui.html`, `assets/demo.html` | Yönetim ve demo sayfaları, binary içine gömülür |
 | `assets/icons/` | Uygulama, tepsi ve Windows ikonları |
-| `examples/laravel/` | İmzalama controller'ı ve Blade örneği |
+| `examples/` | HTML, JavaScript, Vue, React, Angular ve Laravel örnekleri |
 | `config.example.toml` | Ayar şablonu, binary içine de gömülür |
 
 ## Lisans

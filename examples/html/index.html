@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<!--
+  YaziVer - plain HTML example. No build step.
+  1. Put yaziver.js (from assets/) next to this file.
+  2. Serve the folder:  npx serve .   or   python3 -m http.server 3000
+  3. Open it on http://localhost:3000 (localhost is allowed by default, no key needed).
+-->
+<html lang="en">
+<meta charset="utf-8">
+<title>YaziVer - HTML example</title>
+
+<select id="printer"></select>
+<button id="label">Print label (ZPL)</button>
+<label>PDF: <input id="pdf" type="file" accept="application/pdf"></label>
+<p id="status">Connecting...</p>
+
+<script src="yaziver.js"></script>
+<script>
+  // For a signed site, pass { signer }. See "Connecting your website" in the README.
+  const pb = new YaziVer();
+  const $ = (id) => document.getElementById(id);
+
+  async function run(task, done) {
+    try {
+      await task();
+      $('status').textContent = done;
+    } catch (e) {
+      $('status').textContent = `${e.code || 'error'}: ${e.message}`;
+    }
+  }
+
+  run(async () => {
+    for (const p of await pb.listPrinters()) {
+      $('printer').add(new Option(p.name, p.name, p.isDefault, p.isDefault));
+    }
+  }, 'Ready');
+
+  $('label').onclick = () => run(
+    () => pb.printRaw($('printer').value, '^XA^FO50,50^A0N,40,40^FDYaziVer^FS^XZ'),
+    'Label sent'
+  );
+
+  $('pdf').onchange = (e) => {
+    const file = e.target.files[0];
+    if (file) run(() => pb.printPdf($('printer').value, file), 'PDF sent');
+    e.target.value = '';
+  };
+</script>
+</html>
