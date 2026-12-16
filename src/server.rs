@@ -29,6 +29,7 @@ pub struct AppState {
     cfg: std::sync::RwLock<Arc<Config>>,
     pub security: Security,
     allowed_hosts: Vec<String>,
+    path: std::path::PathBuf,
 }
 
 impl AppState {
@@ -53,6 +54,7 @@ pub async fn run(cfg: Config, path: std::path::PathBuf) -> Result<()> {
         cfg: std::sync::RwLock::new(Arc::new(cfg.clone())),
         security,
         allowed_hosts,
+        path: path.clone(),
     });
 
     let app = Router::new()
@@ -60,6 +62,8 @@ pub async fn run(cfg: Config, path: std::path::PathBuf) -> Result<()> {
         .route("/ws", get(ws_handler))
         .route("/yaziver.js", get(client_js))
         .route("/demo", get(demo))
+        .route("/add", get(add_page))
+        .route("/add/request", axum::routing::post(add_request))
         .layer(middleware::from_fn_with_state(state.clone(), host_guard))
         .with_state(state.clone());
 
@@ -241,6 +245,46 @@ async fn client_js() -> impl IntoResponse {
 
 async fn demo() -> impl IntoResponse {
     ([(CONTENT_TYPE, "text/html; charset=utf-8")], DEMO_HTML)
+}
+
+async fn add_page() -> impl IntoResponse {
+    (
+        [
+            ("content-type", "text/html; charset=utf-8"),
+            ("x-frame-options", "DENY"),
+            ("content-security-policy", "frame-ancestors 'none'"),
+            ("cache-control", "no-store"),
+        ],
+        crate::i18n::page(include_str!("../assets/add.html")),
+    )
+}
+
+#[derive(serde::Deserialize)]
+struct AddRequest {
+    site: String,
+    key: String,
+}
+
+/// Leaves a request for the user to approve. Adds nothing by itself.
+async fn add_request(
+    State(st): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(body): Json<AddRequest>,
+) -> Response {
+    // Only our own /add page may ask, not scripts on other websites.
+    let header = |name| headers.get(name).and_then(|v| v.to_str().ok()).unwrap_or("");
+    let origin = header(ORIGIN);
+    let host = header(HOST);
+    if origin != format!("http://{host}") && origin != format!("https://{host}") {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    match crate::invite::submit(&st.path, &body.site, &body.key) {
+        Ok(()) => Json(json!({})).into_response(),
+        Err(e) => {
+            let code = e.downcast_ref::<crate::sites::UserError>().map_or("unknown", |u| u.code);
+            (StatusCode::BAD_REQUEST, Json(json!({ "code": code }))).into_response()
+        }
+    }
 }
 
 async fn ws_handler(

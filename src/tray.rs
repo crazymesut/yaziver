@@ -1,6 +1,6 @@
 //! Tray icon and menu (macOS menu bar / Windows notification area).
 
-use crate::{autostart, certs, config, config::Config, server, ui, update};
+use crate::{autostart, certs, config, config::Config, i18n, invite, server, ui, update};
 use anyhow::Result;
 use std::path::{Path, PathBuf};
 use tao::event::{Event, StartCause};
@@ -36,6 +36,8 @@ pub fn run(path: PathBuf, custom_config: bool) -> Result<()> {
 
     let rt = tokio::runtime::Runtime::new()?;
     let (base, token) = rt.block_on(ui::start(path.clone()))?;
+    let page = format!("{base}#{token}:sites");
+    invite::set_opener(move || open_browser(&page));
     let cfg = Config::load(&path)?;
     let proxy = event_loop.create_proxy();
     let update_proxy = event_loop.create_proxy();
@@ -58,10 +60,11 @@ pub fn run(path: PathBuf, custom_config: bool) -> Result<()> {
         }
     });
 
-    let status = MenuItem::new("● Running", false, None);
-    let sites = MenuItem::new("My sites...", true, None);
-    let auto = CheckMenuItem::new("Start at login", true, autostart::is_enabled(), None);
-    let quit = MenuItem::new("Quit", true, None);
+    let text = i18n::Menu::system();
+    let status = MenuItem::new(format!("● {}", text.get("running")), false, None);
+    let sites = MenuItem::new(text.get("sites"), true, None);
+    let auto = CheckMenuItem::new(text.get("autostart"), true, autostart::is_enabled(), None);
+    let quit = MenuItem::new(text.get("quit"), true, None);
     let update_item = MenuItem::new("", true, None);
     let mut update_shown = false;
     let menu = Menu::new();
@@ -101,10 +104,10 @@ pub fn run(path: PathBuf, custom_config: bool) -> Result<()> {
                 }
             }
             Event::UserEvent(UserEvent::ServerStopped(e)) => {
-                status.set_text(format!("○ Not running: {}", e.chars().take(90).collect::<String>()));
+                status.set_text(format!("○ {}", text.get("not_running").replace("{}", &e.chars().take(90).collect::<String>())));
             }
             Event::UserEvent(UserEvent::UpdateAvailable(v)) => {
-                update_item.set_text(format!("New version available: v{v}"));
+                update_item.set_text(text.get("update").replace("{}", &v));
                 if !update_shown {
                     update_shown = menu_handle.insert(&update_item, 1).is_ok();
                 }

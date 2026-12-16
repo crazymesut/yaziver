@@ -288,6 +288,20 @@
     }
   };
 
+  /**
+   * Returns a link that opens YaziVer on the user's computer with the "add site" form
+   * filled in. Nothing is added until the user chooses a printer and confirms.
+   * @param {string} publicKey  The site's public key (never the private key)
+   * @param {{site?: string, port?: number}} [opts]  site: defaults to this page's origin
+   */
+  YaziVer.addSiteLink = function (publicKey, opts) {
+    opts = opts || {};
+    var key = String(publicKey).trim().replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    var site = opts.site || global.location.origin;
+    return 'http://localhost:' + (opts.port || 8182) + '/add#site=' +
+      encodeURIComponent(site) + '&key=' + key;
+  };
+
   if (typeof module !== 'undefined' && module.exports) module.exports = YaziVer;
   global.YaziVer = YaziVer;
 })(typeof window !== 'undefined' ? window : globalThis);

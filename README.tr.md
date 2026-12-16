@@ -81,7 +81,7 @@ Ya da elle:
    - ayar dosyasını ve yerel bir sertifika oluşturur,
    - bu sertifikaya güvenmek için izninizi ister,
    - **Start at login** (bilgisayar açılınca başlat) seçeneğini açar (menüden kapatabilirsiniz).
-3. Menü çubuğunda bir yazıcı simgesi belirir. Menü İngilizcedir.
+3. Menü çubuğunda bir yazıcı simgesi belirir. Menü, sisteminizin dilinde açılır.
 
 Uygulama Apple onaylı (notarized) değildir, macOS "bilinmeyen geliştirici" uyarısı verebilir. **Sistem Ayarları → Gizlilik ve Güvenlik** üzerinden izin verin.
 
@@ -235,6 +235,24 @@ if (!durum.available) {
 
 `check()` hata fırlatmaz. `reason` değeri `not_running` (kurulu değil ya da başlatılmamış; tarayıcı ikisini ayırt edemez) veya `origin_rejected` olur.
 
+### Kullanıcının sitenizi eklemesi
+
+Site kullanıcının bilgisayarında henüz ekli değilse ona bir link verin:
+
+```js
+const durum = await YaziVer.check();
+
+if (durum.reason === 'origin_rejected') {
+  link.href = YaziVer.addSiteLink('sitenizin-public-keyi');
+  link.target = '_blank';
+  link.textContent = 'Bu sitenin yazdırmasına izin ver';
+}
+```
+
+Link, YaziVer'i ekleme formu dolu olarak açar: adresiniz ve public key. Kullanıcı yazıcıyı seçip **Ekle**'ye basar. O tık olmadan hiçbir şey eklenmez; link private key taşıyamaz ve zaten ekli bir siteyi değiştiremez.
+
+Aynı linki yönetim sayfasında, sitenin yanındaki **Paylaş** butonundan da alabilirsiniz.
+
 ### İstemci oluşturma
 
 ```js
@@ -262,6 +280,7 @@ Varsayılan adresler, sırasıyla: `wss://localhost:8181/ws`, `ws://localhost:81
 | `printPdf(printer, pdf, opts?)` | `{ printer, bytes, copies, jobId? }` |
 | `printPdfUrl(printer, url, opts?)` | PDF'i aynı sitenin çerezleriyle indirir, sonra basar |
 | `call(name, params)` | Düşük seviye protokol çağrısı |
+| `YaziVer.addSiteLink(publicKey, opts?)` | Statik. Dolu "site ekle" formunu açan link. `opts`: `{ site, port }` |
 | `YaziVer.check(opts?)` | Statik. `{ available: true, version }` ya da `{ available: false, reason, downloadUrl }` |
 
 ### Seçenekler
@@ -574,6 +593,7 @@ codesign --force -s - "$APP"   # ad-hoc imza
 | `src/` | Uygulama: sunucu, protokol, güvenlik, yazdırma, tepsi, yönetim sayfasının backend'i |
 | `assets/yaziver.js` | JavaScript istemcisi |
 | `assets/ui.html`, `assets/demo.html` | Yönetim ve demo sayfaları, binary içine gömülür |
+| `assets/lang/` | Çeviriler, dil başına bir JSON dosyası. Yeni dil için `en.json` dosyasını `xx.json` olarak kopyalayın, çevirin ve yeniden derleyin |
 | `assets/icons/` | Uygulama, tepsi ve Windows ikonları |
 | `examples/` | HTML, JavaScript, Vue, React, Angular ve Laravel örnekleri |
 | `config.example.toml` | Ayar şablonu, binary içine de gömülür |

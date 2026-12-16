@@ -4,6 +4,8 @@ declare class YaziVer {
   static downloadUrl: string;
   /** Checks whether YaziVer is running on this computer and accepts this site. Never throws. */
   static check(opts?: YaziVer.ClientOptions): Promise<YaziVer.Availability>;
+  /** A link that opens YaziVer with the "add site" form filled in. The user still has to confirm. */
+  static addSiteLink(publicKey: string, opts?: { site?: string; port?: number }): string;
   readonly connected: boolean;
   connect(): Promise<YaziVer.ConnectionInfo>;
   disconnect(): void;

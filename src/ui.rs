@@ -5,7 +5,7 @@
 //! the menu, so websites cannot add themselves to the allowlist.
 
 use crate::config::Config;
-use crate::{history, printers_cfg, printing, sites};
+use crate::{history, invite, printers_cfg, printing, sites};
 use anyhow::{anyhow, Result};
 use axum::extract::{Request, State};
 use axum::http::{header::HOST, StatusCode};
@@ -54,6 +54,10 @@ pub async fn start(path: PathBuf) -> Result<(String, String)> {
         .route("/api/alias/set", post(alias_set))
         .route("/api/alias/remove", post(alias_remove))
         .route("/api/history", post(history_list))
+        .route("/api/share", post(share))
+        .route("/api/invite", post(invite_get))
+        .route("/api/invite/accept", post(invite_accept))
+        .route("/api/invite/reject", post(invite_reject))
         .route("/api/history/clear", post(history_clear))
         .layer(middleware::from_fn_with_state(ui.clone(), token_guard));
     let app = Router::new()
@@ -62,7 +66,7 @@ pub async fn start(path: PathBuf) -> Result<(String, String)> {
             get(|| async {
                 (
                     [("cache-control", "no-store"), ("x-frame-options", "DENY")],
-                    Html(include_str!("../assets/ui.html")),
+                    Html(crate::i18n::page(include_str!("../assets/ui.html"))),
                 )
             }),
         )
@@ -246,6 +250,37 @@ async fn history_clear(State(ui): State<Ui>) -> Response {
         history::clear(&c.base_dir)?;
         Ok(json!({}))
     }))
+}
+
+#[derive(Deserialize)]
+struct Share {
+    origin: String,
+}
+async fn share(State(ui): State<Ui>, Json(b): Json<Share>) -> Response {
+    out(invite::link(&ui.path, &b.origin).map(|link| json!({ "link": link })))
+}
+
+async fn invite_get() -> Response {
+    out(Ok(json!({ "request": invite::pending() })))
+}
+
+#[derive(Deserialize)]
+struct Accept {
+    id: String,
+    /// Required: an empty string is the explicit choice "all printers".
+    printer: String,
+}
+async fn invite_accept(State(ui): State<Ui>, Json(b): Json<Accept>) -> Response {
+    let _g = ui.lock.lock().await;
+    out(invite::accept(&ui.path, &b.id, &b.printer).map(|o| json!({ "origins": o })))
+}
+
+#[derive(Deserialize)]
+struct Reject {
+    id: String,
+}
+async fn invite_reject(Json(b): Json<Reject>) -> Response {
+    out(invite::reject(&b.id).map(|_| json!({})))
 }
 
 #[derive(Deserialize)]

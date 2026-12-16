@@ -235,6 +235,24 @@ if (!status.available) {
 
 `check()` never throws. `reason` is `not_running` (not installed or not started; a browser cannot tell these apart) or `origin_rejected`.
 
+### Letting users add your site
+
+If the site is not added on the user's computer yet, give them a link:
+
+```js
+const status = await YaziVer.check();
+
+if (status.reason === 'origin_rejected') {
+  link.href = YaziVer.addSiteLink('your-public-key');
+  link.target = '_blank';
+  link.textContent = 'Allow this site to print';
+}
+```
+
+The link opens YaziVer with the add form filled in: your address and public key. The user chooses a printer and clicks **Add**. Nothing is added without that click, a link cannot carry a private key, and it cannot change a site that is already added.
+
+You can also get such a link from the management page, with the **Share** button next to a site.
+
 ### Creating a client
 
 ```js
@@ -262,6 +280,7 @@ Default URLs, in order: `wss://localhost:8181/ws`, `ws://localhost:8182/ws`, `ws
 | `printPdf(printer, pdf, opts?)` | `{ printer, bytes, copies, jobId? }` |
 | `printPdfUrl(printer, url, opts?)` | Downloads the PDF with same-origin cookies, then prints it |
 | `call(name, params)` | Low-level protocol call |
+| `YaziVer.addSiteLink(publicKey, opts?)` | Static. Link that opens the pre-filled "add site" form. `opts`: `{ site, port }` |
 | `YaziVer.check(opts?)` | Static. `{ available: true, version }` or `{ available: false, reason, downloadUrl }` |
 
 ### Options
@@ -574,6 +593,7 @@ The result is for the architecture you build on.
 | `src/` | The app: server, protocol, security, printing, tray, management page backend |
 | `assets/yaziver.js` | JavaScript client |
 | `assets/ui.html`, `assets/demo.html` | Management and demo pages, embedded in the binary |
+| `assets/lang/` | Translations, one JSON file per language. To add a language, copy `en.json` to `xx.json`, translate it and rebuild |
 | `assets/icons/` | App, tray and Windows icons |
 | `examples/` | HTML, JavaScript, Vue, React, Angular and Laravel examples |
 | `config.example.toml` | Config template, also embedded in the binary |

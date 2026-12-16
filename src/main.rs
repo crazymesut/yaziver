@@ -1,6 +1,8 @@
 mod certs;
 mod config;
 mod history;
+mod i18n;
+mod invite;
 mod printers_cfg;
 mod printing;
 mod protocol;
@@ -104,6 +106,8 @@ fn main() -> Result<()> {
             config::write_template(&cfg_path)?;
             let (base, token) = ui::start(cfg_path.clone()).await?;
             println!("{base}#{token}:sites");
+            let page = format!("{base}#{token}:sites");
+            invite::set_opener(move || println!("A site is waiting for your approval: {page}"));
             server::run(Config::load(&cfg_path)?, cfg_path).await
         })),
         Cmd::Run => {

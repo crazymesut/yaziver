@@ -65,6 +65,33 @@
   <p id="no-history" class="hint" hidden data-i18n="noHistory"></p>
 </section>
 
+<dialog id="d-share">
+  <form>
+    <h2 data-i18n="shareTitle"></h2>
+    <p class="hint" data-i18n="shareHint"></p>
+    <label for="s-link"></label>
+    <div class="row"><input id="s-link" readonly><button type="button" id="b-copy-link" data-i18n="copy"></button></div>
+    <div class="msg" role="status"></div>
+    <div class="actions"><button type="button" class="plain" data-close data-i18n="close"></button></div>
+  </form>
+</dialog>
+
+<dialog id="d-invite">
+  <form>
+    <h2 data-i18n="inviteTitle"></h2>
+    <label for="i-address" data-i18n="address"></label>
+    <input id="i-address" readonly>
+    <p class="hint" id="i-origins"></p>
+    <label for="i-key">Public key</label>
+    <input id="i-key" readonly>
+    <div class="warn" data-i18n="inviteHint"></div>
+    <label for="i-printer" data-i18n="printer"></label>
+    <select id="i-printer" name="printer" class="site-printer"></select>
+    <div class="msg" role="status"></div>
+    <div class="actions"><button type="button" class="plain" id="b-reject" data-i18n="reject"></button><button data-i18n="add"></button></div>
+  </form>
+</dialog>
+
 <dialog id="d-alias">
   <form>
     <h2 data-i18n="addAlias"></h2>
@@ -148,58 +175,8 @@
 
 <script>
 const $ = id => document.getElementById(id);
-const LANGS = {
-tr: { tabPrinters: "Yazıcılar", tabHistory: "Geçmiş", aliases: "Takma adlar", addAlias: "Takma ad ekle", aliasName: "Takma ad", aliasPh: "etiket", aliasHint: "Site \"etiket\" der, bu bilgisayar onu kendi yazıcısına gönderir.", network: "Ağ yazıcıları", addPrinter: "Yazıcı ekle", networkHint: "IP adresiyle erişilen etiket ve fiş yazıcıları.", printerName: "Yazıcı adı", printerAddress: "IP adresi (port yazılmazsa 9100)", probe: "Bağlantıyı dene", reachable: "Bağlantı kuruldu: {}", refresh: "Yenile", clear: "Temizle", noHistory: "Henüz yazdırma yok.", ok: "Gönderildi", confirmRemove: "{} silinsin mi?", confirmClear: "Tüm geçmiş silinsin mi?", e_name_invalid: "Bir ad yazın.", e_name_exists: "{} adı zaten kullanılıyor.", e_printer_address: "'{}' geçerli bir yazıcı adresi değil.", e_printer_in_use: "Bu yazıcıyı \"{}\" takma adı kullanıyor. Önce onu silin.", e_unreachable: "{} adresine bağlanılamadı.", name: 'Türkçe', title: 'Sitelerim', add: 'Ekle', create: 'Oluştur', test: 'Test', edit: 'Düzenle', delete: 'Sil', save: 'Kaydet', close: 'Kapat', copy: 'Kopyala',
-  empty: 'Henüz site yok.', addTitle: 'Site ekle', createTitle: 'Site oluştur', editTitle: 'Site düzenle', testTitle: 'Test çıktısı', printTest: 'Test çıktısı al',
-  address: 'Site adresi', printer: 'Yazıcı', key: 'Key (public ya da private)', newKey: 'Yeni key (değişmeyecekse boş bırakın)', paste: 'yapıştırın',
-  publicKey: 'Public key (diğer bilgisayarlara)', privateKey: 'Private key (sitenin sunucusuna)', warn: "⚠ Private key'i şimdi kaydedin, bir daha gösterilmez.",
-  allPrinters: 'Tüm yazıcılar', choose: 'Seçin...', withKey: 'key ile', noKey: 'key istemez', missing: '{} (şu an bulunamadı)',
-  confirmDelete: '{} silinsin mi? Bu bilgisayardan artık yazdıramaz.', deleted: '{} silindi.', added: '{} eklendi.', created: '{} oluşturuldu.', saved: 'Kaydedildi.', sent: 'Yazıcıya gönderildi.', copied: 'Kopyalandı.',
-  expired: 'Bu pencerenin süresi dolmuş. Menüden tekrar açın.', noPrinters: 'Bu bilgisayarda yazıcı bulunamadı.', pickPrinter: 'Bir yazıcı seçin.',
-  e_address_empty: 'Site adresini yazın.', e_address_scheme: 'Adres http:// ya da https:// ile başlamalı.', e_port_invalid: 'Port geçersiz: {}', e_address_idn: 'Özel karakterli alan adlarını xn-- ile başlayan haliyle yazın.', e_address_invalid: "'{}' geçerli bir site adresi değil.",
-  e_key_unreadable: 'Key okunamadı. Eksiksiz kopyaladığınızdan emin olun.', e_key_invalid: 'Bu geçerli bir YaziVer key değil.', e_site_exists: '{} zaten kayıtlı.', e_site_not_found: 'Site bulunamadı.',
-  e_printer_not_found: 'Yazıcı bulunamadı. ({})', e_print_failed: 'Yazdırılamadı. ({})' },
-en: { tabPrinters: "Printers", tabHistory: "History", aliases: "Aliases", addAlias: "Add alias", aliasName: "Alias", aliasPh: "label", aliasHint: "The site says \"label\" and this computer sends it to its own printer.", network: "Network printers", addPrinter: "Add printer", networkHint: "Label and receipt printers reached by IP address.", printerName: "Printer name", printerAddress: "IP address (port 9100 if omitted)", probe: "Test connection", reachable: "Connected: {}", refresh: "Refresh", clear: "Clear", noHistory: "Nothing printed yet.", ok: "Sent", confirmRemove: "Delete {}?", confirmClear: "Delete the whole history?", e_name_invalid: "Enter a name.", e_name_exists: "The name {} is already used.", e_printer_address: "'{}' is not a valid printer address.", e_printer_in_use: "The alias \"{}\" uses this printer. Delete the alias first.", e_unreachable: "Could not connect to {}.", name: 'English', title: 'My sites', add: 'Add', create: 'Create', test: 'Test', edit: 'Edit', delete: 'Delete', save: 'Save', close: 'Close', copy: 'Copy',
-  empty: 'No sites yet.', addTitle: 'Add site', createTitle: 'Create site', editTitle: 'Edit site', testTitle: 'Test print', printTest: 'Print test page',
-  address: 'Site address', printer: 'Printer', key: 'Key (public or private)', newKey: 'New key (leave empty to keep the current one)', paste: 'paste here',
-  publicKey: 'Public key (for your other computers)', privateKey: "Private key (for the site's server)", warn: '⚠ Save the private key now. It will not be shown again.',
-  allPrinters: 'All printers', choose: 'Choose...', withKey: 'key required', noKey: 'no key required', missing: '{} (not found right now)',
-  confirmDelete: 'Delete {}? It will no longer be able to print from this computer.', deleted: '{} deleted.', added: '{} added.', created: '{} created.', saved: 'Saved.', sent: 'Sent to the printer.', copied: 'Copied.',
-  expired: 'This window has expired. Open it again from the menu.', noPrinters: 'No printers found on this computer.', pickPrinter: 'Choose a printer.',
-  e_address_empty: 'Enter the site address.', e_address_scheme: 'The address must start with http:// or https://.', e_port_invalid: 'Invalid port: {}', e_address_idn: 'Enter internationalized domain names in their xn-- form.', e_address_invalid: "'{}' is not a valid site address.",
-  e_key_unreadable: 'The key could not be read. Make sure you copied all of it.', e_key_invalid: 'This is not a valid YaziVer key.', e_site_exists: '{} is already registered.', e_site_not_found: 'Site not found.',
-  e_printer_not_found: 'Printer not found. ({})', e_print_failed: 'Printing failed. ({})' },
-de: { tabPrinters: "Drucker", tabHistory: "Verlauf", aliases: "Aliasnamen", addAlias: "Alias hinzufügen", aliasName: "Alias", aliasPh: "etikett", aliasHint: "Die Website sagt \"etikett\" und dieser Computer schickt es an seinen eigenen Drucker.", network: "Netzwerkdrucker", addPrinter: "Drucker hinzufügen", networkHint: "Etiketten- und Bondrucker, die über eine IP-Adresse erreichbar sind.", printerName: "Druckername", printerAddress: "IP-Adresse (ohne Angabe Port 9100)", probe: "Verbindung testen", reachable: "Verbunden: {}", refresh: "Aktualisieren", clear: "Leeren", noHistory: "Noch nichts gedruckt.", ok: "Gesendet", confirmRemove: "{} löschen?", confirmClear: "Den gesamten Verlauf löschen?", e_name_invalid: "Geben Sie einen Namen ein.", e_name_exists: "Der Name {} wird bereits verwendet.", e_printer_address: "'{}' ist keine gültige Druckeradresse.", e_printer_in_use: "Der Alias \"{}\" verwendet diesen Drucker. Löschen Sie zuerst den Alias.", e_unreachable: "Keine Verbindung zu {}.", name: 'Deutsch', title: 'Meine Websites', add: 'Hinzufügen', create: 'Erstellen', test: 'Test', edit: 'Bearbeiten', delete: 'Löschen', save: 'Speichern', close: 'Schließen', copy: 'Kopieren',
-  empty: 'Noch keine Websites.', addTitle: 'Website hinzufügen', createTitle: 'Website erstellen', editTitle: 'Website bearbeiten', testTitle: 'Testdruck', printTest: 'Testseite drucken',
-  address: 'Website-Adresse', printer: 'Drucker', key: 'Schlüssel (öffentlich oder privat)', newKey: 'Neuer Schlüssel (leer lassen, um den aktuellen zu behalten)', paste: 'hier einfügen',
-  publicKey: 'Öffentlicher Schlüssel (für Ihre anderen Computer)', privateKey: 'Privater Schlüssel (für den Server der Website)', warn: '⚠ Speichern Sie den privaten Schlüssel jetzt. Er wird nicht erneut angezeigt.',
-  allPrinters: 'Alle Drucker', choose: 'Auswählen...', withKey: 'Schlüssel erforderlich', noKey: 'kein Schlüssel erforderlich', missing: '{} (zurzeit nicht gefunden)',
-  confirmDelete: '{} löschen? Die Website kann dann von diesem Computer nicht mehr drucken.', deleted: '{} gelöscht.', added: '{} hinzugefügt.', created: '{} erstellt.', saved: 'Gespeichert.', sent: 'An den Drucker gesendet.', copied: 'Kopiert.',
-  expired: 'Dieses Fenster ist abgelaufen. Öffnen Sie es erneut über das Menü.', noPrinters: 'Auf diesem Computer wurden keine Drucker gefunden.', pickPrinter: 'Wählen Sie einen Drucker aus.',
-  e_address_empty: 'Geben Sie die Website-Adresse ein.', e_address_scheme: 'Die Adresse muss mit http:// oder https:// beginnen.', e_port_invalid: 'Ungültiger Port: {}', e_address_idn: 'Geben Sie internationale Domainnamen in der xn---Form ein.', e_address_invalid: "'{}' ist keine gültige Website-Adresse.",
-  e_key_unreadable: 'Der Schlüssel konnte nicht gelesen werden. Prüfen Sie, ob Sie ihn vollständig kopiert haben.', e_key_invalid: 'Das ist kein gültiger YaziVer-Schlüssel.', e_site_exists: '{} ist bereits eingetragen.', e_site_not_found: 'Website nicht gefunden.',
-  e_printer_not_found: 'Drucker nicht gefunden. ({})', e_print_failed: 'Drucken fehlgeschlagen. ({})' },
-fr: { tabPrinters: "Imprimantes", tabHistory: "Historique", aliases: "Alias", addAlias: "Ajouter un alias", aliasName: "Alias", aliasPh: "etiquette", aliasHint: "Le site dit « etiquette » et cet ordinateur l'envoie à sa propre imprimante.", network: "Imprimantes réseau", addPrinter: "Ajouter une imprimante", networkHint: "Imprimantes d'étiquettes et de tickets accessibles par adresse IP.", printerName: "Nom de l'imprimante", printerAddress: "Adresse IP (port 9100 par défaut)", probe: "Tester la connexion", reachable: "Connecté : {}", refresh: "Actualiser", clear: "Effacer", noHistory: "Rien n'a encore été imprimé.", ok: "Envoyé", confirmRemove: "Supprimer {} ?", confirmClear: "Effacer tout l'historique ?", e_name_invalid: "Saisissez un nom.", e_name_exists: "Le nom {} est déjà utilisé.", e_printer_address: "'{}' n'est pas une adresse d'imprimante valide.", e_printer_in_use: "L'alias « {} » utilise cette imprimante. Supprimez d'abord l'alias.", e_unreachable: "Impossible de se connecter à {}.", name: 'Français', title: 'Mes sites', add: 'Ajouter', create: 'Créer', test: 'Test', edit: 'Modifier', delete: 'Supprimer', save: 'Enregistrer', close: 'Fermer', copy: 'Copier',
-  empty: 'Aucun site pour le moment.', addTitle: 'Ajouter un site', createTitle: 'Créer un site', editTitle: 'Modifier le site', testTitle: "Test d'impression", printTest: 'Imprimer une page de test',
-  address: 'Adresse du site', printer: 'Imprimante', key: 'Clé (publique ou privée)', newKey: "Nouvelle clé (laisser vide pour garder l'actuelle)", paste: 'collez ici',
-  publicKey: 'Clé publique (pour vos autres ordinateurs)', privateKey: 'Clé privée (pour le serveur du site)', warn: '⚠ Enregistrez la clé privée maintenant. Elle ne sera plus affichée.',
-  allPrinters: 'Toutes les imprimantes', choose: 'Choisir...', withKey: 'clé requise', noKey: 'sans clé', missing: '{} (introuvable pour le moment)',
-  confirmDelete: 'Supprimer {} ? Ce site ne pourra plus imprimer depuis cet ordinateur.', deleted: '{} supprimé.', added: '{} ajouté.', created: '{} créé.', saved: 'Enregistré.', sent: "Envoyé à l'imprimante.", copied: 'Copié.',
-  expired: 'Cette fenêtre a expiré. Rouvrez-la depuis le menu.', noPrinters: 'Aucune imprimante trouvée sur cet ordinateur.', pickPrinter: 'Choisissez une imprimante.',
-  e_address_empty: "Saisissez l'adresse du site.", e_address_scheme: "L'adresse doit commencer par http:// ou https://.", e_port_invalid: 'Port invalide : {}', e_address_idn: 'Saisissez les noms de domaine internationalisés sous leur forme xn--.', e_address_invalid: "'{}' n'est pas une adresse de site valide.",
-  e_key_unreadable: "La clé n'a pas pu être lue. Vérifiez que vous l'avez copiée en entier.", e_key_invalid: "Ce n'est pas une clé YaziVer valide.", e_site_exists: '{} est déjà enregistré.', e_site_not_found: 'Site introuvable.',
-  e_printer_not_found: 'Imprimante introuvable. ({})', e_print_failed: "Échec de l'impression. ({})" },
-es: { tabPrinters: "Impresoras", tabHistory: "Historial", aliases: "Alias", addAlias: "Añadir alias", aliasName: "Alias", aliasPh: "etiqueta", aliasHint: "El sitio dice \"etiqueta\" y este ordenador lo envía a su propia impresora.", network: "Impresoras de red", addPrinter: "Añadir impresora", networkHint: "Impresoras de etiquetas y tickets accesibles por dirección IP.", printerName: "Nombre de la impresora", printerAddress: "Dirección IP (puerto 9100 si se omite)", probe: "Probar conexión", reachable: "Conectado: {}", refresh: "Actualizar", clear: "Borrar", noHistory: "Todavía no se ha impreso nada.", ok: "Enviado", confirmRemove: "¿Eliminar {}?", confirmClear: "¿Borrar todo el historial?", e_name_invalid: "Escribe un nombre.", e_name_exists: "El nombre {} ya está en uso.", e_printer_address: "'{}' no es una dirección de impresora válida.", e_printer_in_use: "El alias \"{}\" usa esta impresora. Elimina primero el alias.", e_unreachable: "No se pudo conectar a {}.", name: 'Español', title: 'Mis sitios', add: 'Añadir', create: 'Crear', test: 'Prueba', edit: 'Editar', delete: 'Eliminar', save: 'Guardar', close: 'Cerrar', copy: 'Copiar',
-  empty: 'Todavía no hay sitios.', addTitle: 'Añadir sitio', createTitle: 'Crear sitio', editTitle: 'Editar sitio', testTitle: 'Impresión de prueba', printTest: 'Imprimir página de prueba',
-  address: 'Dirección del sitio', printer: 'Impresora', key: 'Clave (pública o privada)', newKey: 'Clave nueva (déjala vacía para conservar la actual)', paste: 'pega aquí',
-  publicKey: 'Clave pública (para tus otros ordenadores)', privateKey: 'Clave privada (para el servidor del sitio)', warn: '⚠ Guarda la clave privada ahora. No se volverá a mostrar.',
-  allPrinters: 'Todas las impresoras', choose: 'Elegir...', withKey: 'requiere clave', noKey: 'sin clave', missing: '{} (no se encuentra ahora)',
-  confirmDelete: '¿Eliminar {}? Ya no podrá imprimir desde este ordenador.', deleted: '{} eliminado.', added: '{} añadido.', created: '{} creado.', saved: 'Guardado.', sent: 'Enviado a la impresora.', copied: 'Copiado.',
-  expired: 'Esta ventana ha caducado. Ábrela de nuevo desde el menú.', noPrinters: 'No se encontraron impresoras en este ordenador.', pickPrinter: 'Elige una impresora.',
-  e_address_empty: 'Escribe la dirección del sitio.', e_address_scheme: 'La dirección debe empezar por http:// o https://.', e_port_invalid: 'Puerto no válido: {}', e_address_idn: 'Escribe los dominios internacionalizados en su forma xn--.', e_address_invalid: "'{}' no es una dirección de sitio válida.",
-  e_key_unreadable: 'No se pudo leer la clave. Comprueba que la has copiado entera.', e_key_invalid: 'Esta no es una clave válida de YaziVer.', e_site_exists: '{} ya está registrado.', e_site_not_found: 'Sitio no encontrado.',
-  e_printer_not_found: 'Impresora no encontrada. ({})', e_print_failed: 'Error al imprimir. ({})' },
-};
+const ALL = /*LANGS*/{};
+const LANGS = Object.fromEntries(Object.entries(ALL).map(([k, v]) => [k, { name: v.name, ...v.ui }]));
 // The port changes on every launch, so the choice is kept in a cookie (cookies are shared across ports).
 const saved = (document.cookie.match(/(?:^|; )pb_lang=(\w+)/) || [])[1];
 let lang = [saved, ...navigator.languages.map(l => l.slice(0, 2)), 'en'].find(l => LANGS[l]);
@@ -258,7 +235,17 @@ async function loadSites() {
       if (!confirm(t('confirmDelete', g.name))) return;
       await api('remove', { origins: g.origins }); await loadSites(); say($('msg'), t('deleted', g.name));
     });
-    li.append(span, ed, b); return li;
+    li.append(span);
+    if (g.signed) {
+      const sh = document.createElement('button');
+      sh.textContent = t('share'); sh.className = 'plain';
+      sh.onclick = run($('msg'), async () => {
+        const r = await api('share', { origin: g.origins.find(o => !/:\/\/www\./.test(o)) || g.origins[0] });
+        openForm('d-share'); $('s-link').value = r.link;
+      });
+      li.append(sh);
+    }
+    li.append(ed, b); return li;
   }));
   $('empty').hidden = groups.size > 0;
 }
@@ -395,6 +382,36 @@ form('d-network', async (data, d) => {
   await api('network/add', data);
   d.close(); await loadPrinterConfig(); say($('msg'), t('saved'));
 });
+$('b-copy-link').onclick = run($('d-share').querySelector('.msg'), async () => {
+  await navigator.clipboard.writeText($('s-link').value);
+  say($('d-share').querySelector('.msg'), t('copied'));
+});
+// A link opened on this computer leaves a request here; it is added only if approved.
+let invite = null, dismissed = null;
+async function checkInvite() {
+  if (document.hidden || document.querySelector('dialog[open]') || !sessionStorage.getItem('token')) return;
+  let r;
+  try { r = (await api('invite')).request; } catch (e) { return; }
+  if (!r || r.id === dismissed || document.querySelector('dialog[open]')) return;
+  invite = r;
+  document.querySelector('[data-tab=sites]').click();
+  openForm('d-invite', () => loadPrinters($('i-printer')));
+  $('i-address').value = r.origins[0].replace(/^https:\/\//, '');
+  $('i-origins').textContent = r.origins.join(', ');
+  $('i-key').value = r.public;
+}
+// Closing with Escape neither approves nor rejects; the request simply expires.
+$('d-invite').addEventListener('close', () => { dismissed = invite?.id; });
+$('b-reject').onclick = run($('d-invite').querySelector('.msg'), async () => {
+  await api('invite/reject', { id: invite.id }); $('d-invite').close();
+});
+form('d-invite', async (data, d) => {
+  if (data.printer === undefined) throw new Error(t('pickPrinter'));
+  const r = await api('invite/accept', { id: invite.id, printer: data.printer });
+  d.close(); await loadSites(); say($('msg'), t('added', r.origins.join(', ')));
+});
+setInterval(checkInvite, 1500);
+checkInvite();
 document.querySelectorAll('[data-copy]').forEach(b => b.onclick = run($('d-define').querySelector('.msg'), async () => {
   await navigator.clipboard.writeText($(b.dataset.copy).value);
   say($('d-define').querySelector('.msg'), t('copied'));
