@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="data:image/png;base64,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">
+<title>YaziVer</title>
+<style>
+  :root { color-scheme: light dark; --line: #8884; --accent: #2563eb; }
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 680px; margin: 40px auto; padding: 0 16px; }
+  header { display: flex; align-items: center; gap: 8px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+  h1 { font-size: 22px; margin: 0; flex: 1; }
+  label { display: block; margin: 16px 0 6px; }
+  input, select { box-sizing: border-box; width: 100%; padding: 10px; font: inherit; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: inherit; }
+  button { padding: 8px 14px; font: inherit; border: 1px solid transparent; border-radius: 8px; background: var(--accent); color: #fff; cursor: pointer; }
+  button.plain { background: transparent; color: inherit; border-color: var(--line); }
+  dialog { box-sizing: border-box; width: min(460px, calc(100% - 32px)); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+  dialog h2 { font-size: 18px; margin: 0; }
+  .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+  .row { display: flex; gap: 8px; }
+  .row input { font-family: ui-monospace, monospace; }
+  .warn { margin-top: 16px; padding: 10px; border-radius: 8px; background: #f59e0b22; }
+  .msg { margin-top: 14px; } .msg:empty { display: none; } .msg.err { color: #dc2626; }
+  li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  li span { flex: 1; } li small { display: block; opacity: .65; }
+  ul { list-style: none; padding: 0; margin: 0; } li button.del { background: #dc2626; }
+  #empty { opacity: .65; padding: 24px 0; }
+  header select { width: auto; padding: 8px; }
+  header { flex-wrap: wrap; }
+  [hidden] { display: none !important; }
+</style>
+<header>
+  <h1>🖨 <span data-i18n="title"></span></h1>
+  <select id="lang" aria-label="Language"></select>
+  <button data-open="d-add" data-i18n="add"></button>
+  <button data-open="d-define" data-i18n="create"></button>
+  <button data-open="d-test" class="plain" data-i18n="test"></button>
+</header>
+<div class="msg" id="msg" role="status"></div>
+<ul id="list"></ul>
+<p id="empty" hidden data-i18n="empty"></p>
+
+<dialog id="d-add">
+  <form>
+    <h2 data-i18n="addTitle"></h2>
+    <label for="a-address" data-i18n="address"></label>
+    <input id="a-address" name="address" placeholder="mesutkurt.net" required>
+    <label for="a-key" data-i18n="key"></label>
+    <input id="a-key" name="key" data-i18n-ph="paste" autocomplete="off" required>
+    <label for="a-printer" data-i18n="printer"></label>
+    <select id="a-printer" name="printer" class="site-printer"></select>
+    <div class="msg" role="status"></div>
+    <div class="actions"><button type="button" class="plain" data-close data-i18n="close"></button><button data-i18n="add"></button></div>
+  </form>
+</dialog>
+
+<dialog id="d-define">
+  <form>
+    <h2 data-i18n="createTitle"></h2>
+    <label for="c-address" data-i18n="address"></label>
+    <input id="c-address" name="address" placeholder="mesutkurt.net" required>
+    <label for="c-printer" data-i18n="printer"></label>
+    <select id="c-printer" name="printer" class="site-printer"></select>
+    <div id="keys" hidden>
+      <label for="k-public" data-i18n="publicKey"></label>
+      <div class="row"><input id="k-public" readonly><button type="button" data-copy="k-public" data-i18n="copy"></button></div>
+      <label for="k-secret" data-i18n="privateKey"></label>
+      <div class="row"><input id="k-secret" readonly><button type="button" data-copy="k-secret" data-i18n="copy"></button></div>
+      <div class="warn" data-i18n="warn"></div>
+    </div>
+    <div class="msg" role="status"></div>
+    <div class="actions"><button type="button" class="plain" data-close data-i18n="close"></button><button id="b-define" data-i18n="create"></button></div>
+  </form>
+</dialog>
+
+<dialog id="d-edit">
+  <form>
+    <h2 data-i18n="editTitle"></h2>
+    <label for="e-address" data-i18n="address"></label>
+    <input id="e-address" name="address" required>
+    <label for="e-printer" data-i18n="printer"></label>
+    <select id="e-printer" name="printer" class="site-printer"></select>
+    <label for="e-key" data-i18n="newKey"></label>
+    <input id="e-key" name="key" data-i18n-ph="paste" autocomplete="off">
+    <div class="msg" role="status"></div>
+    <div class="actions"><button type="button" class="plain" data-close data-i18n="close"></button><button id="b-save" data-i18n="save"></button></div>
+  </form>
+</dialog>
+
+<dialog id="d-test">
+  <form>
+    <h2 data-i18n="testTitle"></h2>
+    <label for="t-printer" data-i18n="printer"></label>
+    <select id="t-printer" name="printer"></select>
+    <div class="msg" role="status"></div>
+    <div class="actions"><button type="button" class="plain" data-close data-i18n="close"></button><button data-i18n="printTest"></button></div>
+  </form>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const LANGS = {
+tr: { name: 'Türkçe', title: 'Sitelerim', add: 'Ekle', create: 'Oluştur', test: 'Test', edit: 'Düzenle', delete: 'Sil', save: 'Kaydet', close: 'Kapat', copy: 'Kopyala',
+  empty: 'Henüz site yok.', addTitle: 'Site ekle', createTitle: 'Site oluştur', editTitle: 'Site düzenle', testTitle: 'Test çıktısı', printTest: 'Test çıktısı al',
+  address: 'Site adresi', printer: 'Yazıcı', key: 'Key (public ya da private)', newKey: 'Yeni key (değişmeyecekse boş bırakın)', paste: 'yapıştırın',
+  publicKey: 'Public key (diğer bilgisayarlara)', privateKey: 'Private key (sitenin sunucusuna)', warn: "⚠ Private key'i şimdi kaydedin, bir daha gösterilmez.",
+  allPrinters: 'Tüm yazıcılar', choose: 'Seçin...', withKey: 'key ile', noKey: 'key istemez', missing: '{} (şu an bulunamadı)',
+  confirmDelete: '{} silinsin mi? Bu bilgisayardan artık yazdıramaz.', deleted: '{} silindi.', added: '{} eklendi.', created: '{} oluşturuldu.', saved: 'Kaydedildi.', sent: 'Yazıcıya gönderildi.', copied: 'Kopyalandı.',
+  expired: 'Bu pencerenin süresi dolmuş. Menüden tekrar açın.', noPrinters: 'Bu bilgisayarda yazıcı bulunamadı.', pickPrinter: 'Bir yazıcı seçin.',
+  e_address_empty: 'Site adresini yazın.', e_address_scheme: 'Adres http:// ya da https:// ile başlamalı.', e_port_invalid: 'Port geçersiz: {}', e_address_idn: 'Özel karakterli alan adlarını xn-- ile başlayan haliyle yazın.', e_address_invalid: "'{}' geçerli bir site adresi değil.",
+  e_key_unreadable: 'Key okunamadı. Eksiksiz kopyaladığınızdan emin olun.', e_key_invalid: 'Bu geçerli bir YaziVer key değil.', e_site_exists: '{} zaten kayıtlı.', e_site_not_found: 'Site bulunamadı.',
+  e_printer_not_found: 'Yazıcı bulunamadı. ({})', e_print_failed: 'Yazdırılamadı. ({})' },
+en: { name: 'English', title: 'My sites', add: 'Add', create: 'Create', test: 'Test', edit: 'Edit', delete: 'Delete', save: 'Save', close: 'Close', copy: 'Copy',
+  empty: 'No sites yet.', addTitle: 'Add site', createTitle: 'Create site', editTitle: 'Edit site', testTitle: 'Test print', printTest: 'Print test page',
+  address: 'Site address', printer: 'Printer', key: 'Key (public or private)', newKey: 'New key (leave empty to keep the current one)', paste: 'paste here',
+  publicKey: 'Public key (for your other computers)', privateKey: "Private key (for the site's server)", warn: '⚠ Save the private key now. It will not be shown again.',
+  allPrinters: 'All printers', choose: 'Choose...', withKey: 'key required', noKey: 'no key required', missing: '{} (not found right now)',
+  confirmDelete: 'Delete {}? It will no longer be able to print from this computer.', deleted: '{} deleted.', added: '{} added.', created: '{} created.', saved: 'Saved.', sent: 'Sent to the printer.', copied: 'Copied.',
+  expired: 'This window has expired. Open it again from the menu.', noPrinters: 'No printers found on this computer.', pickPrinter: 'Choose a printer.',
+  e_address_empty: 'Enter the site address.', e_address_scheme: 'The address must start with http:// or https://.', e_port_invalid: 'Invalid port: {}', e_address_idn: 'Enter internationalized domain names in their xn-- form.', e_address_invalid: "'{}' is not a valid site address.",
+  e_key_unreadable: 'The key could not be read. Make sure you copied all of it.', e_key_invalid: 'This is not a valid YaziVer key.', e_site_exists: '{} is already registered.', e_site_not_found: 'Site not found.',
+  e_printer_not_found: 'Printer not found. ({})', e_print_failed: 'Printing failed. ({})' },
+de: { name: 'Deutsch', title: 'Meine Websites', add: 'Hinzufügen', create: 'Erstellen', test: 'Test', edit: 'Bearbeiten', delete: 'Löschen', save: 'Speichern', close: 'Schließen', copy: 'Kopieren',
+  empty: 'Noch keine Websites.', addTitle: 'Website hinzufügen', createTitle: 'Website erstellen', editTitle: 'Website bearbeiten', testTitle: 'Testdruck', printTest: 'Testseite drucken',
+  address: 'Website-Adresse', printer: 'Drucker', key: 'Schlüssel (öffentlich oder privat)', newKey: 'Neuer Schlüssel (leer lassen, um den aktuellen zu behalten)', paste: 'hier einfügen',
+  publicKey: 'Öffentlicher Schlüssel (für Ihre anderen Computer)', privateKey: 'Privater Schlüssel (für den Server der Website)', warn: '⚠ Speichern Sie den privaten Schlüssel jetzt. Er wird nicht erneut angezeigt.',
+  allPrinters: 'Alle Drucker', choose: 'Auswählen...', withKey: 'Schlüssel erforderlich', noKey: 'kein Schlüssel erforderlich', missing: '{} (zurzeit nicht gefunden)',
+  confirmDelete: '{} löschen? Die Website kann dann von diesem Computer nicht mehr drucken.', deleted: '{} gelöscht.', added: '{} hinzugefügt.', created: '{} erstellt.', saved: 'Gespeichert.', sent: 'An den Drucker gesendet.', copied: 'Kopiert.',
+  expired: 'Dieses Fenster ist abgelaufen. Öffnen Sie es erneut über das Menü.', noPrinters: 'Auf diesem Computer wurden keine Drucker gefunden.', pickPrinter: 'Wählen Sie einen Drucker aus.',
+  e_address_empty: 'Geben Sie die Website-Adresse ein.', e_address_scheme: 'Die Adresse muss mit http:// oder https:// beginnen.', e_port_invalid: 'Ungültiger Port: {}', e_address_idn: 'Geben Sie internationale Domainnamen in der xn---Form ein.', e_address_invalid: "'{}' ist keine gültige Website-Adresse.",
+  e_key_unreadable: 'Der Schlüssel konnte nicht gelesen werden. Prüfen Sie, ob Sie ihn vollständig kopiert haben.', e_key_invalid: 'Das ist kein gültiger YaziVer-Schlüssel.', e_site_exists: '{} ist bereits eingetragen.', e_site_not_found: 'Website nicht gefunden.',
+  e_printer_not_found: 'Drucker nicht gefunden. ({})', e_print_failed: 'Drucken fehlgeschlagen. ({})' },
+fr: { name: 'Français', title: 'Mes sites', add: 'Ajouter', create: 'Créer', test: 'Test', edit: 'Modifier', delete: 'Supprimer', save: 'Enregistrer', close: 'Fermer', copy: 'Copier',
+  empty: 'Aucun site pour le moment.', addTitle: 'Ajouter un site', createTitle: 'Créer un site', editTitle: 'Modifier le site', testTitle: "Test d'impression", printTest: 'Imprimer une page de test',
+  address: 'Adresse du site', printer: 'Imprimante', key: 'Clé (publique ou privée)', newKey: "Nouvelle clé (laisser vide pour garder l'actuelle)", paste: 'collez ici',
+  publicKey: 'Clé publique (pour vos autres ordinateurs)', privateKey: 'Clé privée (pour le serveur du site)', warn: '⚠ Enregistrez la clé privée maintenant. Elle ne sera plus affichée.',
+  allPrinters: 'Toutes les imprimantes', choose: 'Choisir...', withKey: 'clé requise', noKey: 'sans clé', missing: '{} (introuvable pour le moment)',
+  confirmDelete: 'Supprimer {} ? Ce site ne pourra plus imprimer depuis cet ordinateur.', deleted: '{} supprimé.', added: '{} ajouté.', created: '{} créé.', saved: 'Enregistré.', sent: "Envoyé à l'imprimante.", copied: 'Copié.',
+  expired: 'Cette fenêtre a expiré. Rouvrez-la depuis le menu.', noPrinters: 'Aucune imprimante trouvée sur cet ordinateur.', pickPrinter: 'Choisissez une imprimante.',
+  e_address_empty: "Saisissez l'adresse du site.", e_address_scheme: "L'adresse doit commencer par http:// ou https://.", e_port_invalid: 'Port invalide : {}', e_address_idn: 'Saisissez les noms de domaine internationalisés sous leur forme xn--.', e_address_invalid: "'{}' n'est pas une adresse de site valide.",
+  e_key_unreadable: "La clé n'a pas pu être lue. Vérifiez que vous l'avez copiée en entier.", e_key_invalid: "Ce n'est pas une clé YaziVer valide.", e_site_exists: '{} est déjà enregistré.', e_site_not_found: 'Site introuvable.',
+  e_printer_not_found: 'Imprimante introuvable. ({})', e_print_failed: "Échec de l'impression. ({})" },
+es: { name: 'Español', title: 'Mis sitios', add: 'Añadir', create: 'Crear', test: 'Prueba', edit: 'Editar', delete: 'Eliminar', save: 'Guardar', close: 'Cerrar', copy: 'Copiar',
+  empty: 'Todavía no hay sitios.', addTitle: 'Añadir sitio', createTitle: 'Crear sitio', editTitle: 'Editar sitio', testTitle: 'Impresión de prueba', printTest: 'Imprimir página de prueba',
+  address: 'Dirección del sitio', printer: 'Impresora', key: 'Clave (pública o privada)', newKey: 'Clave nueva (déjala vacía para conservar la actual)', paste: 'pega aquí',
+  publicKey: 'Clave pública (para tus otros ordenadores)', privateKey: 'Clave privada (para el servidor del sitio)', warn: '⚠ Guarda la clave privada ahora. No se volverá a mostrar.',
+  allPrinters: 'Todas las impresoras', choose: 'Elegir...', withKey: 'requiere clave', noKey: 'sin clave', missing: '{} (no se encuentra ahora)',
+  confirmDelete: '¿Eliminar {}? Ya no podrá imprimir desde este ordenador.', deleted: '{} eliminado.', added: '{} añadido.', created: '{} creado.', saved: 'Guardado.', sent: 'Enviado a la impresora.', copied: 'Copiado.',
+  expired: 'Esta ventana ha caducado. Ábrela de nuevo desde el menú.', noPrinters: 'No se encontraron impresoras en este ordenador.', pickPrinter: 'Elige una impresora.',
+  e_address_empty: 'Escribe la dirección del sitio.', e_address_scheme: 'La dirección debe empezar por http:// o https://.', e_port_invalid: 'Puerto no válido: {}', e_address_idn: 'Escribe los dominios internacionalizados en su forma xn--.', e_address_invalid: "'{}' no es una dirección de sitio válida.",
+  e_key_unreadable: 'No se pudo leer la clave. Comprueba que la has copiado entera.', e_key_invalid: 'Esta no es una clave válida de YaziVer.', e_site_exists: '{} ya está registrado.', e_site_not_found: 'Sitio no encontrado.',
+  e_printer_not_found: 'Impresora no encontrada. ({})', e_print_failed: 'Error al imprimir. ({})' },
+};
+// The port changes on every launch, so the choice is kept in a cookie (cookies are shared across ports).
+const saved = (document.cookie.match(/(?:^|; )pb_lang=(\w+)/) || [])[1];
+let lang = [saved, ...navigator.languages.map(l => l.slice(0, 2)), 'en'].find(l => LANGS[l]);
+let L = LANGS[lang];
+const t = (k, v = '') => L[k].replace('{}', () => v);
+function applyLang() {
+  L = LANGS[lang];
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-i18n]').forEach(e => e.textContent = t(e.dataset.i18n));
+  document.querySelectorAll('[data-i18n-ph]').forEach(e => e.placeholder = t(e.dataset.i18nPh));
+}
+$('lang').append(...Object.entries(LANGS).map(([k, v]) => new Option(v.name, k, false, k === lang)));
+$('lang').onchange = () => {
+  lang = $('lang').value;
+  document.cookie = 'pb_lang=' + lang + '; max-age=31536000; path=/; SameSite=Strict';
+  applyLang(); say($('msg'), ''); run($('msg'), loadSites)();
+};
+applyLang();
+
+// The menu opens "#TOKEN:sites". The token is removed from the address bar right away.
+function takeToken() {
+  const m = location.hash.match(/^#([0-9a-f]{64}):/);
+  if (m) { sessionStorage.setItem('token', m[1]); history.replaceState(null, '', location.pathname); }
+}
+takeToken();
+addEventListener('hashchange', () => { takeToken(); run($('msg'), loadSites)(); });
+const say = (el, text, err) => { el.textContent = text; el.classList.toggle('err', !!err); };
+async function api(name, body = {}) {
+  const r = await fetch('/api/' + name, { method: 'POST', body: JSON.stringify(body),
+    headers: { 'content-type': 'application/json', 'x-yaziver-token': sessionStorage.getItem('token') || '' } });
+  if (r.status === 401) throw new Error(t('expired'));
+  const j = await r.json();
+  if (!r.ok) throw new Error(L['e_' + j.code] ? t('e_' + j.code, j.arg) : j.error);
+  return j;
+}
+const run = (el, fn) => async e => { e?.preventDefault(); say(el, ''); try { await fn(); } catch (x) { say(el, x.message, true); } };
+
+async function loadSites() {
+  const all = await api('sites'), groups = new Map();
+  for (const s of all) {
+    const name = s.origin.replace(/^(https?:\/\/)www\./, '$1');
+    const id = JSON.stringify([name, s.signed, s.printer]);
+    if (!groups.has(id)) groups.set(id, { name, origins: [], signed: s.signed, printer: s.printer });
+    groups.get(id).origins.push(s.origin);
+  }
+  $('list').replaceChildren(...[...groups.values()].map(g => {
+    const li = document.createElement('li'), span = document.createElement('span'), b = document.createElement('button');
+    span.textContent = g.name;
+    for (const line of ['🖨 ' + (g.printer || t('allPrinters')), g.origins.join(', ') + ' · ' + t(g.signed ? 'withKey' : 'noKey')]) {
+      const small = document.createElement('small'); small.textContent = line; span.append(small);
+    }
+    b.textContent = t('delete'); b.className = 'del';
+    const ed = document.createElement('button');
+    ed.textContent = t('edit'); ed.className = 'plain'; ed.onclick = () => openEdit(g);
+    b.onclick = run($('msg'), async () => {
+      if (!confirm(t('confirmDelete', g.name))) return;
+      await api('remove', { origins: g.origins }); await loadSites(); say($('msg'), t('deleted', g.name));
+    });
+    li.append(span, ed, b); return li;
+  }));
+  $('empty').hidden = groups.size > 0;
+}
+let editing = null;
+function openEdit(g) {
+  const d = $('d-edit'), msg = d.querySelector('.msg'), sel = $('e-printer'), save = $('b-save');
+  editing = g;
+  d.querySelector('form').reset(); say($('msg'), ''); say(msg, '');
+  $('e-address').value = g.name; save.disabled = true; d.showModal();
+  run(msg, async () => {
+    await loadPrinters(sel);
+    const want = g.printer || '';
+    // Keep the saved printer selected even if it is not connected now, so it does not change silently.
+    if (![...sel.options].some(o => o.value === want)) sel.add(new Option(t('missing', want), want));
+    sel.value = want; save.disabled = false;
+  })();
+}
+async function loadPrinters(select) {
+  select.replaceChildren();
+  const list = await api('printers');
+  const opts = list.map(p => new Option(p.name, p.name, p.isDefault, p.isDefault));
+  if (select.classList.contains('site-printer')) {
+    opts.unshift(new Option(t('choose'), '-'));
+    opts.push(new Option(t('allPrinters'), ''));
+    select.replaceChildren(...opts); select.value = '-';
+  } else {
+    select.replaceChildren(...opts);
+    if (!list.length) throw new Error(t('noPrinters'));
+  }
+}
+document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => {
+  const d = $(b.dataset.open), f = d.querySelector('form'), msg = d.querySelector('.msg');
+  f.reset(); say($('msg'), ''); d.showModal();
+  run(msg, () => loadPrinters(d.querySelector('select')))();
+});
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+// Do not leave the private key behind in a closed dialog.
+$('d-define').addEventListener('close', () => { $('k-public').value = $('k-secret').value = ''; $('keys').hidden = true; $('b-define').hidden = false; });
+$('d-add').addEventListener('close', () => { $('a-key').value = ''; });
+$('d-edit').addEventListener('close', () => { $('e-key').value = ''; });
+
+function form(id, fn) {
+  const d = $(id), msg = d.querySelector('.msg'), f = d.querySelector('form');
+  f.onsubmit = run(msg, async () => {
+    const data = Object.fromEntries(new FormData(f));
+    if (data.printer === '-') throw new Error(t('pickPrinter'));
+    await fn(data, d, msg);
+  });
+}
+form('d-add', async (data, d) => {
+  const r = await api('add', data);
+  d.close(); await loadSites(); say($('msg'), t('added', r.origins.join(', ')));
+});
+form('d-define', async (data, d, msg) => {
+  if (!$('keys').hidden) return;
+  const r = await api('define', data);
+  $('k-public').value = r.public; $('k-secret').value = r.secret; $('keys').hidden = false; $('b-define').hidden = true;
+  say(msg, t('created', r.origins.join(', '))); await loadSites();
+});
+form('d-edit', async (data, d) => {
+  const address = data.address.trim() === editing.name ? null : data.address;
+  await api('edit', { origins: editing.origins, address, key: data.key, printer: data.printer });
+  d.close(); await loadSites(); say($('msg'), t('saved'));
+});
+form('d-test', async (data, d, msg) => {
+  if (!data.printer) throw new Error(t('pickPrinter'));
+  await api('test', data); say(msg, t('sent'));
+});
+document.querySelectorAll('[data-copy]').forEach(b => b.onclick = run($('d-define').querySelector('.msg'), async () => {
+  await navigator.clipboard.writeText($(b.dataset.copy).value);
+  say($('d-define').querySelector('.msg'), t('copied'));
+}));
+run($('msg'), loadSites)();
+</script>
+</html>

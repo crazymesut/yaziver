@@ -1,0 +1,54 @@
+# YaziVer configuration
+# Site changes are picked up while running. Restart the service for other changes.
+
+# Plain WebSocket (ws://) listen address. Enough for Chrome, Edge and Firefox.
+listen = "127.0.0.1:8182"
+
+# Maximum size of a single message (MB). Increase it if you send very large PDFs.
+max_message_mb = 64
+
+# Accepted clock difference for signed requests (seconds).
+max_clock_skew_secs = 300
+
+# If true, sites can also send raw data to "tcp://ip:port" addresses that are not
+# defined below. Keeping this off is recommended.
+allow_direct_network = false
+
+[tls]
+# wss:// server (for Safari and strict environments). Certificates are created
+# automatically and renewed before they expire. Once per machine:
+#   yaziver setup
+enabled = true
+listen = "127.0.0.1:8181"
+# To use your own certificate, set both:
+# cert = "C:/path/localhost.pem"
+# key  = "C:/path/localhost-key.pem"
+
+[pdf]
+# Path to SumatraPDF, for PDF printing on Windows. If unset, it is looked up next to
+# yaziver.exe, then in Program Files and LocalAppData.
+# sumatra_path = "C:/Program Files/SumatraPDF/SumatraPDF.exe"
+
+# --- Allowed sites -------------------------------------------------------------
+# "*" stands for a single label, the scheme or the port:
+#   "*://localhost:*"       -> http/https, any port
+#   "https://*.mesutkurt.net" -> one level of subdomains
+# Every request from a site with require_signature = true must be signed with the
+# private key on that site's server. To add a site:
+#   yaziver add-site https://mesutkurt.net https://www.mesutkurt.net
+#
+# The two entries below are for local development and the /demo page. Delete them
+# on production machines.
+
+[[sites]]
+origin = "*://localhost:*"
+require_signature = false
+
+[[sites]]
+origin = "*://127.0.0.1:*"
+require_signature = false
+
+# --- Network printers (raw TCP, usually 9100) ----------------------------------
+# [[network_printers]]
+# name = "Warehouse-Zebra"
+# address = "192.168.1.50:9100"

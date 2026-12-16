@@ -1,0 +1,494 @@
+<p align="center">
+  <img src="assets/icons/icon.png" alt="YaziVer" width="128">
+</p>
+
+<h1 align="center">YaziVer</h1>
+
+<p align="center"><b>English</b> | <a href="README.tr.md">Türkçe</a></p>
+
+YaziVer lets your website print silently, without a print dialog, on the printers of the computer the user is sitting at. It is a small app written in Rust that runs on that computer. Your web page talks to it over a local WebSocket.
+
+```
+Your web page  ──WebSocket──▶  YaziVer (user's computer)  ──▶  USB / system / network printer
+      │
+      └──signature request──▶  Your server (holds the private key)
+```
+
+- Raw commands for label and receipt printers: ZPL, EPL, ESC/POS, PCL
+- PDF printing: CUPS on macOS/Linux, SumatraPDF on Windows
+- Network printers over raw TCP (port 9100)
+- Per-site permission, Ed25519-signed requests, optional per-site printer lock
+- Management page in 5 languages: English, Türkçe, Deutsch, Français, Español
+- Dependency-free JavaScript client and a Laravel example
+
+## Contents
+
+- [Platform support](#platform-support)
+- [Installation](#installation)
+- [Quick test](#quick-test)
+- [Managing sites](#managing-sites)
+- [Connecting your website (Laravel)](#connecting-your-website-laravel)
+- [JavaScript API](#javascript-api)
+- [WebSocket protocol](#websocket-protocol)
+- [Error codes](#error-codes)
+- [Command line](#command-line)
+- [Configuration](#configuration)
+- [HTTPS / wss and certificates](#https--wss-and-certificates)
+- [Security](#security)
+- [Troubleshooting](#troubleshooting)
+- [Uninstalling](#uninstalling)
+- [Development](#development)
+
+## Platform support
+
+| Platform | Interface | System printing | Status |
+|---|---|---|---|
+| macOS | Menu bar app | CUPS (`lp`, `lpstat`) | Supported |
+| Windows | System tray app | Windows spooler; SumatraPDF for PDF | Implemented, not yet tested on a real Windows machine |
+| Linux | No tray icon; `yaziver ui` | CUPS (`lp`, `lpstat`) | Command line + management page |
+
+## Installation
+
+### macOS
+
+1. Move `YaziVer.app` to `/Applications` and open it. (No `.app`? See [Building the macOS app](#building-the-macos-app).)
+2. On first launch YaziVer:
+   - creates its config file and a local certificate,
+   - asks for permission to trust that certificate,
+   - enables **Start at login** (you can turn this off from the menu).
+3. A printer icon appears in the menu bar.
+
+The app is not notarized, so macOS may warn about an unidentified developer. Allow it in **System Settings → Privacy & Security**.
+
+Move the app to its final location *before* the first launch: start at login records the path of the executable. If you move it later, toggle **Start at login** off and on.
+
+### Windows
+
+1. [Build](#development) `yaziver.exe`, put it in a permanent folder and double-click it.
+2. For PDF printing, put the portable [SumatraPDF](https://www.sumatrapdfreader.org/) next to it as `SumatraPDF.exe`, or set `[pdf] sumatra_path` in the config.
+
+Raw printing does not need SumatraPDF.
+
+### Linux
+
+CUPS must be installed. For automatic certificate trust in Chrome and Firefox, install `certutil` as well (Debian/Ubuntu: `sudo apt install libnss3-tools`).
+
+```bash
+yaziver setup   # once: config, certificates, certificate trust
+yaziver ui      # starts the service and prints the management page URL
+```
+
+## Quick test
+
+With YaziVer running, open **http://localhost:8182/demo**. The demo page connects, lists your printers and lets you send test jobs. It works out of the box because the default config allows pages served from `localhost`.
+
+## Managing sites
+
+Click the printer icon in the menu bar or tray and choose **My sites...**. A page opens in your browser. Pick your language at the top. (On Linux, open the URL printed by `yaziver ui`.)
+
+### 1. Create a site (first computer, once per site)
+
+Click **Create**, enter the address (`mesutkurt.net`) and choose a printer. You get two keys:
+
+- **Private key**: goes to your website's server. It is shown only once.
+- **Public key**: for your other computers.
+
+### 2. Add the site on other computers
+
+Click **Add**, enter the same address, paste the public key and choose a printer. A private key is accepted too; only the public key derived from it is stored.
+
+### 3. Choose what the site may print to
+
+- **A specific printer**: the site sees only that printer and can print only to it.
+- **All printers**: the site can list the printers on this computer and choose one. It does not mean "print on all of them".
+
+### 4. Edit, delete, test
+
+Use **Edit** and **Delete** on a site, and **Test** to print a test page. Changes apply immediately, no restart. Open connections of a site whose rules changed are closed.
+
+## Connecting your website (Laravel)
+
+1. Copy `assets/yaziver.js` to `public/js/`.
+2. Copy `examples/laravel/YaziVerController.php` to `app/Http/Controllers/`.
+3. Add the private key to `.env`:
+   ```
+   YAZIVER_SECRET_KEY=your-private-key
+   ```
+4. Add to `config/services.php`:
+   ```php
+   'yaziver' => ['secret_key' => env('YAZIVER_SECRET_KEY')],
+   ```
+5. Add to `routes/web.php`:
+   ```php
+   use App\Http\Controllers\YaziVerController;
+
+   Route::post('/yaziver/sign', [YaziVerController::class, 'sign'])
+       ->middleware(['auth', 'throttle:240,1']);
+   ```
+6. On your page:
+   ```html
+   <select id="printer"></select>
+   <button id="print">Print</button>
+
+   <script src="/js/yaziver.js"></script>
+   <script>
+   const pb = new YaziVer({
+     signer: async (message) => {
+       const r = await fetch('/yaziver/sign', {
+         method: 'POST',
+         headers: {
+           'Content-Type': 'application/json',
+           'Accept': 'application/json',
+           'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content,
+         },
+         body: JSON.stringify({ message }),
+       });
+       if (!r.ok) throw new Error('Could not get a signature');
+       return (await r.json()).signature;
+     },
+   });
+
+   const select = document.getElementById('printer');
+   pb.listPrinters().then(list => {
+     for (const p of list) select.add(new Option(p.name, p.name, p.isDefault, p.isDefault));
+   });
+
+   document.getElementById('print').onclick = () =>
+     pb.printPdfUrl(select.value, '/invoices/42/pdf').catch(e => alert(e.message));
+   </script>
+   ```
+
+Only PHP's built-in `sodium` extension is needed. Anyone who can call the signing endpoint can print as your site, so keep it behind `auth` and add your own authorization check where appropriate.
+
+Not using Laravel? Any backend that can create an Ed25519 signature works. See [Signing](#signing).
+
+## JavaScript API
+
+### Creating a client
+
+```js
+const pb = new YaziVer({
+  signer,            // async (message) => base64 signature. Required for signed sites
+  url,               // string or string[]; tried in order. Optional
+  timeout: 60000,    // per-request timeout in ms. Optional
+});
+```
+
+Default URLs, in order: `wss://localhost:8181/ws`, `ws://localhost:8182/ws`, `ws://127.0.0.1:8182/ws`.
+
+### Methods
+
+| Method | Returns |
+|---|---|
+| `connect()` | `{ name, version, origin, signatureRequired, url }`. Optional: every call connects on demand |
+| `disconnect()` | Closes the connection |
+| `connected` | `true` while the socket is open (property) |
+| `on(event, fn)` | Subscribes to an event (`hello`, `close`). Chainable |
+| `getInfo()` | `{ name, version, os, arch }` |
+| `listPrinters()` | `[{ name, kind, isDefault, address? }]`; `kind` is `system` or `network` |
+| `getDefaultPrinter()` | Printer name or `null`. If the site is locked to a printer, that printer |
+| `printRaw(printer, data, opts?)` | `{ printer, bytes, copies, jobId? }` |
+| `printPdf(printer, pdf, opts?)` | `{ printer, bytes, copies, jobId? }` |
+| `printPdfUrl(printer, url, opts?)` | Downloads the PDF with same-origin cookies, then prints it |
+| `call(name, params)` | Low-level protocol call |
+
+### Options
+
+| Option | Applies to | Description |
+|---|---|---|
+| `copies` | raw, PDF | 1 to 999. Default 1 |
+| `jobName` | raw, PDF | Name in the print queue, up to 120 characters. Ignored for network printers and for PDFs on Windows |
+| `charset` | raw (text only) | Encodes the text before sending, e.g. `windows-1254`. Default UTF-8 |
+| `options` | PDF | Platform-specific print options, see below |
+
+`data` for `printRaw` is a string, `Uint8Array`, `ArrayBuffer` or byte array. `pdf` for `printPdf` is a base64 string, `Blob`, `Uint8Array` or `ArrayBuffer`.
+
+### Examples
+
+```js
+// Label (ZPL)
+await pb.printRaw('Zebra', '^XA^FO50,50^A0N,40,40^FDHello^FS^XZ', { copies: 3, jobName: 'Order 42' });
+
+// Receipt with Turkish characters
+await pb.printRaw('Receipt', 'Şeker 10,00 TL\n', { charset: 'windows-1254' });
+
+// Binary ESC/POS
+await pb.printRaw('Receipt', new Uint8Array([0x1b, 0x40, 0x0a]));
+
+// PDF, macOS/Linux (CUPS options)
+await pb.printPdf('HP', blob, { options: { media: 'A4', 'fit-to-page': true } });
+
+// PDF, Windows (SumatraPDF settings)
+await pb.printPdf('HP', blob, { options: { paper: 'A4', fit: true } });
+
+// Error handling
+try {
+  await pb.printPdfUrl('HP', '/invoices/42/pdf');
+} catch (e) {
+  console.error(e.code, e.message);
+}
+
+pb.on('close', ({ code, reason }) => console.warn('Disconnected', code, reason));
+```
+
+PDF options are passed to CUPS as `-o key=value` and to SumatraPDF as `-print-settings` (`true` becomes the bare key, `false` is omitted). Values cannot contain whitespace or commas.
+
+A PDF sent to a **network** printer is streamed as is, so the printer itself must understand PDF, and `options` are not applied.
+
+## WebSocket protocol
+
+You only need this if you are not using `yaziver.js`. Connect to `ws://127.0.0.1:8182/ws`. Messages are JSON text frames.
+
+On connect, the server sends:
+
+```json
+{ "event": "hello", "data": { "name": "YaziVer", "version": "0.1.0", "origin": "https://mesutkurt.net", "signatureRequired": true } }
+```
+
+If the origin is not allowed, the socket is closed with code `4003`.
+
+Request and responses:
+
+```json
+{ "id": "1", "call": "printers.list", "params": {}, "timestamp": 1797439314000, "signature": "base64..." }
+{ "id": "1", "ok": true, "result": [] }
+{ "id": "1", "ok": false, "error": { "code": "printer_not_found", "message": "Printer not found: Zebra" } }
+```
+
+`id` is 1-64 characters. `timestamp` and `signature` are needed only when `signatureRequired` is `true`.
+
+| Call | Params |
+|---|---|
+| `agent.info` | `{}` |
+| `printers.list` | `{}` |
+| `printers.default` | `{}` |
+| `print.raw` | `{ printer, data, encoding?, charset?, copies?, jobName? }`; `encoding` is `plain` (default), `base64` or `hex` |
+| `print.pdf` | `{ printer, data, copies?, jobName?, options? }`; `data` is base64 |
+
+### Signing
+
+Sign the following four lines, joined with `\n`, using Ed25519, and send the 64-byte signature as base64:
+
+```
+<call>
+<id>
+<timestamp in milliseconds>
+<lowercase hex SHA-256 of the params JSON, byte for byte as sent>
+```
+
+The private key produced by YaziVer is in libsodium format (64 bytes, base64) and can be passed directly to `sodium_crypto_sign_detached()`. Every signature can be used once.
+
+## Error codes
+
+| Code | Meaning |
+|---|---|
+| `connect_failed` | Could not reach YaziVer |
+| `connect_timeout` | YaziVer did not answer within 5 seconds |
+| `disconnected` | The connection closed while a request was pending |
+| `timeout` | No response within the client's `timeout` |
+| `origin_rejected` | The site is not allowed on this computer |
+| `signer_missing` | The site requires signatures but no `signer` was given |
+| `insecure_context` | Signing needs a page served over HTTPS or from localhost |
+| `signature_required` | The request has no `timestamp` or `signature` |
+| `signature_invalid` | The signature does not verify against the site's public key |
+| `signature_expired` | The timestamp is outside the allowed clock difference |
+| `replay` | The signature was already used |
+| `printer_not_found` | No printer with that name |
+| `printer_not_allowed` | The site is locked to another printer |
+| `direct_network_disabled` | A `tcp://` address was used while `allow_direct_network` is off |
+| `network_error` | Could not connect or write to the network printer |
+| `print_failed` | CUPS, the Windows spooler or SumatraPDF reported an error |
+| `fetch_failed` | `printPdfUrl` could not download the PDF |
+| `bad_data` | Empty or undecodable data, unknown charset, or not a PDF |
+| `bad_params` | Invalid parameters, `copies` or PDF options |
+| `bad_request` | Malformed message |
+| `unknown_call` | Unknown `call` |
+| `internal` | Unexpected error inside YaziVer |
+
+## Command line
+
+On macOS the binary is inside the app: `/Applications/YaziVer.app/Contents/MacOS/yaziver`.
+
+| Command | Description |
+|---|---|
+| `yaziver` | Tray app on macOS/Windows, service on Linux |
+| `yaziver app` | Tray app (macOS/Windows) |
+| `yaziver run` | Service only, no UI |
+| `yaziver ui` | Service + management page URL |
+| `yaziver setup [--skip-trust]` | Create config and certificates, trust the certificate |
+| `yaziver add-site <origin...>` | Add a site and generate a new key pair |
+| `yaziver add-site <origin...> --public-key <K>` | Add a site with an existing public key |
+| `yaziver add-site <origin...> --unsigned` | Add a site without signatures (internal network / development only) |
+| `yaziver keygen` | Generate a key pair without touching the config |
+| `yaziver printers` | List printers |
+| `yaziver trust-ca` / `untrust-ca` | Trust / untrust the local certificate |
+| `yaziver status` | Show config path, addresses, certificates and sites |
+
+Global options: `-c, --config <file>`, `-h, --help`, `-V, --version`. Log level is controlled with `RUST_LOG` (e.g. `RUST_LOG=debug yaziver run`).
+
+On the command line, origins include the scheme: `yaziver add-site https://mesutkurt.net https://www.mesutkurt.net`.
+
+## Configuration
+
+`config.toml` is looked up in this order:
+
+1. the file given with `--config`
+2. `config.toml` next to the executable (portable install)
+3. the OS config folder:
+   - macOS: `~/Library/Application Support/yaziver/`
+   - Windows: `%APPDATA%\yaziver\`
+   - Linux: `~/.config/yaziver/`
+
+Certificates are kept in `certs/` next to the config file. A commented template is in [config.example.toml](config.example.toml).
+
+```toml
+listen = "127.0.0.1:8182"
+max_message_mb = 64
+max_clock_skew_secs = 300
+allow_direct_network = false
+
+[tls]
+enabled = true
+listen = "127.0.0.1:8181"
+
+[pdf]
+# sumatra_path = "C:/Program Files/SumatraPDF/SumatraPDF.exe"
+
+[[sites]]
+origin = "https://mesutkurt.net"
+require_signature = true
+public_key = "base64-public-key"
+printer = "Zebra"
+
+[[network_printers]]
+name = "Warehouse-Zebra"
+address = "192.168.1.50:9100"
+```
+
+The `public_key` above is a placeholder; use a real one (`yaziver keygen`).
+
+| Key | Default | Description |
+|---|---|---|
+| `listen` | `127.0.0.1:8182` | Address of the `ws://` server |
+| `max_message_mb` | `64` | Maximum size of one message, 1-1024 MB. Raise it for very large PDFs |
+| `max_clock_skew_secs` | `300` | Allowed clock difference for signed requests, at least 10 seconds |
+| `allow_direct_network` | `false` | Allow printing to any `tcp://host:port` sent by a site |
+| `tls.enabled` | `true` | Run the `wss://` server |
+| `tls.listen` | `127.0.0.1:8181` | Address of the `wss://` server |
+| `tls.cert`, `tls.key` | unset | Use your own certificate instead of the generated one. Set both |
+| `pdf.sumatra_path` | auto-detected | Path to SumatraPDF (Windows) |
+| `sites[].origin` | required | `scheme://host[:port]`, without a path |
+| `sites[].require_signature` | `false` | Require signed requests. Needs `public_key` |
+| `sites[].public_key` | unset | Ed25519 public key, base64 |
+| `sites[].printer` | unset | Lock the site to this printer. Unset means all printers |
+| `network_printers[].name` | required | Name that sites use to address the printer |
+| `network_printers[].address` | required | `host:port` |
+
+If the file has no `sites` at all, the two default `localhost` entries apply.
+
+In `origin`, `*` matches the scheme, one subdomain level or the port: `*://localhost:*`, `https://*.mesutkurt.net`. `https://*.mesutkurt.net` does not match `https://mesutkurt.net` or `https://a.b.mesutkurt.net`. The first matching entry wins.
+
+Site changes are picked up while running. All other settings need a restart.
+
+## HTTPS / wss and certificates
+
+YaziVer serves both `ws://` (8182) and `wss://` (8181). Chrome, Edge and Firefox can use `ws://` on localhost; Safari and stricter environments need `wss://`, which requires the local certificate to be trusted.
+
+- The certificate authority is created on your computer and never leaves it. It is valid only for `localhost`, `127.0.0.1` and `::1`.
+- The `localhost` certificate renews itself before it expires.
+- macOS: trusted in your login keychain.
+- Windows: trusted in the user store, no admin rights needed. For Firefox, set `security.enterprise_roots.enabled` to `true` in `about:config`.
+- Linux: added to the Chrome and Firefox NSS databases using `certutil`.
+
+## Security
+
+- Only listed origins can connect.
+- On sites with a key, every request is signed with Ed25519. Timestamps outside the allowed window (±5 minutes by default) and reused signatures are rejected.
+- The service listens on `127.0.0.1` by default and checks the `Host` header against DNS rebinding.
+- Sites can reach only the network printers defined in the config, unless `allow_direct_network` is enabled.
+- The management page runs on a random local port and requires a token that changes on every launch.
+- The local certificate authority is name-constrained to `localhost`, `127.0.0.1` and `::1`.
+
+> [!WARNING]
+> The default config allows **any page served from `localhost` or `127.0.0.1` on any explicit port to print without a key**. On production computers, delete the `*://localhost:*` and `*://127.0.0.1:*` sites. The demo page stops working once they are deleted.
+
+## Troubleshooting
+
+| Problem | Solution |
+|---|---|
+| `connect_failed` | Check that YaziVer is running on that computer: http://localhost:8182 should return its name and version |
+| `origin_rejected` | Add the site on that computer. The scheme, subdomain (`www.`) and port must match |
+| `printer_not_found` | Compare the name with `yaziver printers`; it must match exactly |
+| `printer_not_allowed` | The site is locked to another printer. Edit the site |
+| `signature_invalid` | The private key on the server does not match the public key on the computer |
+| `signature_expired` | Check the clock of the computer |
+| Browser asks about local network access | Click **Allow** |
+| Works in Chrome but not in Safari | Safari needs `wss://`. Run `yaziver trust-ca` |
+| PDF does not print on Windows | Put `SumatraPDF.exe` next to `yaziver.exe` or set `pdf.sumatra_path` |
+| Menu says **Not running** | Usually port 8182 is taken by another program. Change `listen`, restart, and pass the new address as `url` to the client |
+
+## Uninstalling
+
+1. Turn off **Start at login** in the menu, then choose **Quit**.
+2. Remove the certificate trust: `yaziver untrust-ca`
+3. Delete the app or binary.
+4. Delete the config folder listed under [Configuration](#configuration). This removes your sites and certificates.
+
+## Development
+
+Install [Rust](https://rustup.rs), then:
+
+```bash
+cargo test
+cargo build --release     # target/release/yaziver  (.exe on Windows)
+cargo run -- ui           # run locally with the management page
+```
+
+### Building the macOS app
+
+```bash
+cargo build --release
+APP=dist/YaziVer.app
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp target/release/yaziver "$APP/Contents/MacOS/"
+cp assets/icons/icon.icns "$APP/Contents/Resources/"
+cat > "$APP/Contents/Info.plist" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleName</key><string>YaziVer</string>
+  <key>CFBundleIdentifier</key><string>net.mesutkurt.yaziver</string>
+  <key>CFBundleExecutable</key><string>yaziver</string>
+  <key>CFBundleIconFile</key><string>icon</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>0.1.0</string>
+  <key>LSUIElement</key><true/>
+</dict></plist>
+EOF
+codesign --force -s - "$APP"   # ad-hoc signature
+```
+
+The result is for the architecture you build on.
+
+### CI
+
+[.github/workflows/build.yml](.github/workflows/build.yml) builds Windows x64, macOS arm64, macOS x64 and Linux x64 binaries. It runs on `v*` tags or manually, and uploads the binaries as workflow artifacts.
+
+### Project layout
+
+| Path | Contents |
+|---|---|
+| `src/` | The app: server, protocol, security, printing, tray, management page backend |
+| `assets/yaziver.js` | JavaScript client |
+| `assets/ui.html`, `assets/demo.html` | Management and demo pages, embedded in the binary |
+| `assets/icons/` | App, tray and Windows icons |
+| `examples/laravel/` | Signing controller and Blade example |
+| `config.example.toml` | Config template, also embedded in the binary |
+
+## License
+
+MIT
+
+## Author
+
+**Mesut KURT**, [mesutkurt.net](https://mesutkurt.net)
