@@ -70,6 +70,7 @@ With Homebrew:
 
 ```bash
 brew tap crazymesut/yaziver https://github.com/crazymesut/yaziver
+brew trust --cask crazymesut/yaziver/yaziver   # Homebrew 7+
 brew install --cask yaziver
 ```
 
