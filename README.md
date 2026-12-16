@@ -49,6 +49,19 @@ Your web page  ──WebSocket──▶  YaziVer (user's computer)  ──▶  U
 
 ## Installation
 
+### Download
+
+| Platform | File |
+|---|---|
+| macOS (Apple Silicon and Intel) | [YaziVer-macos.zip](https://github.com/crazymesut/yaziver/releases/latest/download/YaziVer-macos.zip) |
+| Windows x64 | [YaziVer-windows-x64.zip](https://github.com/crazymesut/yaziver/releases/latest/download/YaziVer-windows-x64.zip) |
+| Linux x64 | [YaziVer-linux-x64.tar.gz](https://github.com/crazymesut/yaziver/releases/latest/download/YaziVer-linux-x64.tar.gz) |
+
+All versions and checksums are on the [releases page](https://github.com/crazymesut/yaziver/releases). The builds are not code-signed:
+
+- **macOS**: if it says the app is damaged or cannot be opened, run `xattr -dr com.apple.quarantine /Applications/YaziVer.app` once.
+- **Windows**: if SmartScreen appears, click **More info → Run anyway**.
+
 ### macOS
 
 1. Move `YaziVer.app` to `/Applications` and open it. (No `.app`? See [Building the macOS app](#building-the-macos-app).)
@@ -472,7 +485,7 @@ The result is for the architecture you build on.
 
 ### CI
 
-[.github/workflows/build.yml](.github/workflows/build.yml) builds Windows x64, macOS arm64, macOS x64 and Linux x64 binaries. It runs on `v*` tags or manually, and uploads the binaries as workflow artifacts.
+[.github/workflows/build.yml](.github/workflows/build.yml) builds packages for Windows x64, macOS (universal) and Linux x64. It runs on `v*` tags or manually, and uploads the packages as workflow artifacts. A `v*` tag also publishes them as a GitHub Release.
 
 ### Project layout
 

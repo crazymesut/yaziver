@@ -49,6 +49,19 @@ Web sayfanız  ──WebSocket──▶  YaziVer (kullanıcının bilgisayarı) 
 
 ## Kurulum
 
+### İndirme
+
+| Platform | Dosya |
+|---|---|
+| macOS (Apple Silicon ve Intel) | [YaziVer-macos.zip](https://github.com/crazymesut/yaziver/releases/latest/download/YaziVer-macos.zip) |
+| Windows x64 | [YaziVer-windows-x64.zip](https://github.com/crazymesut/yaziver/releases/latest/download/YaziVer-windows-x64.zip) |
+| Linux x64 | [YaziVer-linux-x64.tar.gz](https://github.com/crazymesut/yaziver/releases/latest/download/YaziVer-linux-x64.tar.gz) |
+
+Tüm sürümler ve checksum'lar [releases sayfasında](https://github.com/crazymesut/yaziver/releases). Derlemeler kod imzalı değildir:
+
+- **macOS**: uygulama hasarlı ya da açılamıyor derse bir kez `xattr -dr com.apple.quarantine /Applications/YaziVer.app` çalıştırın.
+- **Windows**: SmartScreen çıkarsa **Ek bilgi → Yine de çalıştır** deyin.
+
 ### macOS
 
 1. `YaziVer.app` dosyasını `/Applications` içine taşıyıp açın. (`.app` yoksa: [macOS uygulamasını paketleme](#macos-uygulamasını-paketleme).)
@@ -472,7 +485,7 @@ codesign --force -s - "$APP"   # ad-hoc imza
 
 ### CI
 
-[.github/workflows/build.yml](.github/workflows/build.yml); Windows x64, macOS arm64, macOS x64 ve Linux x64 için derler. `v*` etiketlerinde veya elle çalışır, çıktıları workflow artifact'i olarak yükler.
+[.github/workflows/build.yml](.github/workflows/build.yml); Windows x64, macOS (universal) ve Linux x64 paketlerini derler. `v*` etiketlerinde veya elle çalışır, paketleri workflow artifact'i olarak yükler. `v*` etiketinde ayrıca GitHub Release olarak yayınlar.
 
 ### Proje yapısı
 
