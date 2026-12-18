@@ -6,6 +6,12 @@ unless a change is listed under **Changed (compatibility)**.
 
 ## Unreleased
 
+## 0.4.0 — 2026-12-18
+
+Upgrading from 0.3.0: download the new package from the release page, or run
+`brew upgrade --cask yaziver`. 0.3.0 cannot update itself; from 0.4.0 on, the management
+page's **Updates** tab can.
+
 ### Security
 
 - Signed requests: a signature is remembered by its decoded bytes, so sending the same
@@ -55,6 +61,9 @@ unless a change is listed under **Changed (compatibility)**.
   finish running jobs, restart. Not offered for Homebrew installs (`brew upgrade`) or copies
   that are not an installed release. In `yaziver ui` mode the daily check now also runs on
   Linux and prints a line when a newer version exists.
+- Tray menu (macOS, Windows): an **Updates (vX.Y.Z)** submenu with **Check now** (opens the
+  **Updates** tab when a newer version exists) and **Check automatically**, the same setting
+  as on the page.
 - Print results include `status`: `queued` (accepted by the system queue) or `sent`
   (delivered to a network printer).
 - JavaScript client: `off()`; errors have `outcomeUnknown` (a print whose answer was lost may
@@ -79,6 +88,13 @@ unless a change is listed under **Changed (compatibility)**.
 - The Laravel signing endpoint now expects `{ call, id, timestamp, params }` instead of
   `{ message }`. Update the page's `signer` together with the controller (see README).
 - The Homebrew cask checks the download's SHA-256.
+
+### Dependencies
+
+- `toml` 1.2, `toml_edit` 0.25, `tray-icon` 0.26, `dirs` 7. Existing config files are read
+  and written the same way.
+- GitHub Actions: `checkout` 7, `setup-node` 7, `upload-artifact` 7,
+  `attest-build-provenance` 4.
 
 ## 0.3.0 — 2026-12-16
 

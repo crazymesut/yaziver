@@ -6,6 +6,13 @@
     "update": "Nueva versión disponible: v{}",
     "sites": "Mis sitios...",
     "autostart": "Abrir al iniciar sesión",
+    "updates": "Actualizaciones (v{})",
+    "updates_new": "Actualizaciones (v{} disponible)",
+    "check_updates": "Comprobar ahora",
+    "checking": "Comprobando…",
+    "auto_updates": "Comprobar automáticamente",
+    "up_to_date": "actualizado",
+    "check_failed": "no se pudo comprobar",
     "quit": "Salir"
   },
   "ui": {

@@ -6,6 +6,13 @@
     "update": "Neue Version verfügbar: v{}",
     "sites": "Meine Websites...",
     "autostart": "Bei der Anmeldung starten",
+    "updates": "Updates (v{})",
+    "updates_new": "Updates (v{} verfügbar)",
+    "check_updates": "Jetzt prüfen",
+    "checking": "Wird geprüft…",
+    "auto_updates": "Automatisch prüfen",
+    "up_to_date": "aktuell",
+    "check_failed": "Prüfung fehlgeschlagen",
     "quit": "Beenden"
   },
   "ui": {

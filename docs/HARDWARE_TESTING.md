@@ -100,6 +100,7 @@ For each row: what to do, what must happen. ✅ / ❌ / not tested.
 | 37 | Linux: update `yaziver ui` started from a terminal | New version keeps running and prints a new management page address |
 | 38 | Homebrew install | No **Update** button; the page says to run `brew upgrade --cask yaziver` |
 | 39 | Disconnect the network, click **Update** | Download error; the installed version keeps working unchanged |
+| 40 | Tray menu **Updates (vX.Y.Z)**: **Check now**, then switch **Check automatically** off and on | **Check now** shows "up to date" (or the new version item appears and the **Updates** tab opens); the switch and the page's checkbox show the same setting |
 
 ## Report template
 

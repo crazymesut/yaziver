@@ -6,6 +6,13 @@
     "update": "New version available: v{}",
     "sites": "My sites...",
     "autostart": "Start at login",
+    "updates": "Updates (v{})",
+    "updates_new": "Updates (v{} available)",
+    "check_updates": "Check now",
+    "checking": "Checking…",
+    "auto_updates": "Check automatically",
+    "up_to_date": "up to date",
+    "check_failed": "could not check",
     "quit": "Quit"
   },
   "ui": {
