@@ -61,9 +61,9 @@ page's **Updates** tab can.
   finish running jobs, restart. Not offered for Homebrew installs (`brew upgrade`) or copies
   that are not an installed release. In `yaziver ui` mode the daily check now also runs on
   Linux and prints a line when a newer version exists.
-- Tray menu (macOS, Windows): the installed version, **Check for updates** (opens the
-  **Updates** tab when a newer version exists) and **Check for updates automatically**, the
-  same setting as on the page.
+- Tray menu (macOS, Windows): an **Updates (vX.Y.Z)** submenu with **Check now** (opens the
+  **Updates** tab when a newer version exists) and **Check automatically**, the same setting
+  as on the page.
 - Print results include `status`: `queued` (accepted by the system queue) or `sent`
   (delivered to a network printer).
 - JavaScript client: `off()`; errors have `outcomeUnknown` (a print whose answer was lost may

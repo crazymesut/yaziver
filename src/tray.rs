@@ -5,7 +5,7 @@ use anyhow::Result;
 use std::path::{Path, PathBuf};
 use tao::event::{Event, StartCause};
 use tao::event_loop::{ControlFlow, EventLoopBuilder};
-use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
+use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tray_icon::{Icon, TrayIconBuilder};
 
 enum UserEvent {
@@ -13,7 +13,7 @@ enum UserEvent {
     ServerStopped(String),
     UpdateAvailable(String),
     /// Result of a check started from the menu: the newer version, if any.
-    /// `manual` is true when the user asked for it with "Check for updates".
+    /// `manual` is true when the user asked for it with "Check now".
     Checked {
         result: Result<Option<String>, String>,
         manual: bool,
@@ -73,10 +73,12 @@ pub fn run(path: PathBuf, custom_config: bool) -> Result<()> {
 
     let text = i18n::Menu::system();
     let status = MenuItem::new(format!("● {}", text.get("running")), false, None);
-    let version = MenuItem::new(format!("YaziVer v{}", update::CURRENT), false, None);
     let sites = MenuItem::new(text.get("sites"), true, None);
+    // One line in the menu, "Updates (v0.4.0)", with the check and its setting inside.
+    let updates = Submenu::new(text.get("updates").replace("{}", update::CURRENT), true);
     let check_item = MenuItem::new(text.get("check_updates"), true, None);
     let auto_update = CheckMenuItem::new(text.get("auto_updates"), true, auto_check, None);
+    updates.append_items(&[&check_item, &auto_update])?;
     let auto = CheckMenuItem::new(text.get("autostart"), true, autostart::is_enabled(), None);
     let quit = MenuItem::new(text.get("quit"), true, None);
     let update_item = MenuItem::new("", true, None);
@@ -84,18 +86,15 @@ pub fn run(path: PathBuf, custom_config: bool) -> Result<()> {
     let menu = Menu::new();
     menu.append_items(&[
         &status,
-        &version,
         &PredefinedMenuItem::separator(),
         &sites,
+        &updates,
         &PredefinedMenuItem::separator(),
-        &check_item,
-        &auto_update,
         &auto,
         &quit,
     ])?;
 
     let mut tray = None;
-    let menu_handle = menu.clone();
     let mut menu = Some(menu);
     event_loop.run(move |event, _, flow| {
         let _keep = &rt;
@@ -131,28 +130,26 @@ pub fn run(path: PathBuf, custom_config: bool) -> Result<()> {
                 ));
             }
             Event::UserEvent(UserEvent::UpdateAvailable(v)) => {
-                update_item.set_text(text.get("update").replace("{}", &v));
-                if !update_shown {
-                    update_shown = menu_handle.insert(&update_item, 2).is_ok();
-                }
+                show_newer(&text, &updates, &update_item, &mut update_shown, &v)
             }
             Event::UserEvent(UserEvent::Checked { result, manual }) => {
-                check_item.set_text(text.get("check_updates"));
                 check_item.set_enabled(true);
-                let note = match &result {
-                    Ok(Some(_)) => String::new(),
-                    Ok(None) => format!(" — {}", text.get("up_to_date")),
+                check_item.set_text(match &result {
+                    Ok(None) => {
+                        format!("{} ({})", text.get("check_updates"), text.get("up_to_date"))
+                    }
                     Err(e) => {
                         tracing::info!("update check: {e}");
-                        format!(" — {}", text.get("check_failed"))
+                        format!(
+                            "{} ({})",
+                            text.get("check_updates"),
+                            text.get("check_failed")
+                        )
                     }
-                };
-                version.set_text(format!("YaziVer v{}{note}", update::CURRENT));
+                    Ok(Some(_)) => text.get("check_updates"),
+                });
                 if let Ok(Some(v)) = result {
-                    update_item.set_text(text.get("update").replace("{}", &v));
-                    if !update_shown {
-                        update_shown = menu_handle.insert(&update_item, 2).is_ok();
-                    }
+                    show_newer(&text, &updates, &update_item, &mut update_shown, &v);
                     if manual {
                         open_browser(&format!("{base}#{token}:update"));
                     }
@@ -199,6 +196,16 @@ pub fn run(path: PathBuf, custom_config: bool) -> Result<()> {
             _ => {}
         }
     })
+}
+
+/// A newer version is known: the submenu's title says so and its first item opens the
+/// Updates tab.
+fn show_newer(text: &i18n::Menu, updates: &Submenu, item: &MenuItem, shown: &mut bool, v: &str) {
+    updates.set_text(text.get("updates_new").replace("{}", v));
+    item.set_text(text.get("update").replace("{}", v));
+    if !*shown {
+        *shown = updates.insert(item, 0).is_ok();
+    }
 }
 
 /// First launch: certificates, CA trust, start at login. None of these is fatal
