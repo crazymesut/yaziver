@@ -1,4 +1,4 @@
-/*! YaziVer JavaScript client v0.3.0 — MIT
+/*! YaziVer JavaScript client v0.4.0 — MIT
  *
  * Usage:
  *   const pb = new YaziVer({ signer: async (msg) => (await fetch(...)).signature });
@@ -296,7 +296,7 @@
   }
 
   YaziVer.Error = YaziVerError;
-  YaziVer.version = '0.3.0';
+  YaziVer.version = '0.4.0';
   YaziVer.downloadUrl = 'https://github.com/crazymesut/yaziver/releases/latest';
 
   /**
