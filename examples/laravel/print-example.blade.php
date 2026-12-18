@@ -4,7 +4,8 @@
 <script src="{{ asset('js/yaziver.js') }}"></script>
 <script>
   const yaziVer = new YaziVer({
-    signer: async (message) => {
+    // The server checks the request and signs it; the private key never reaches the page.
+    signer: async (message, request) => {
       const res = await fetch('/yaziver/sign', {
         method: 'POST',
         headers: {
@@ -12,7 +13,7 @@
           'Accept': 'application/json',
           'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
         },
-        body: JSON.stringify({ message }),
+        body: JSON.stringify(request),
       });
       if (!res.ok) throw new Error('Could not get a signature: ' + res.status);
       return (await res.json()).signature;

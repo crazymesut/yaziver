@@ -1,5 +1,9 @@
+#[cfg(any(windows, target_os = "macos"))]
+mod autostart;
 mod certs;
 mod config;
+#[cfg(test)]
+mod fuzz;
 mod history;
 mod i18n;
 mod invite;
@@ -9,12 +13,9 @@ mod protocol;
 mod security;
 mod server;
 mod sites;
-mod ui;
-#[cfg(any(windows, target_os = "macos"))]
-mod autostart;
 #[cfg(any(windows, target_os = "macos"))]
 mod tray;
-#[cfg(any(windows, target_os = "macos"))]
+mod ui;
 mod update;
 
 use anyhow::{Context, Result};
@@ -79,6 +80,7 @@ enum Cmd {
 
 #[allow(deprecated)] // ring provider: the portable choice
 fn main() -> Result<()> {
+    update::take_restart_flag();
     tracing_subscriber::fmt()
         .with_env_filter(
             EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
@@ -98,8 +100,16 @@ fn main() -> Result<()> {
     let block_on = |f: std::pin::Pin<Box<dyn std::future::Future<Output = Result<()>>>>| {
         tokio::runtime::Runtime::new()?.block_on(f)
     };
+    let command = cli.command.unwrap_or(default_cmd);
+    if is_service(&command) {
+        // The previous version, if an update left it behind.
+        update::cleanup_leftovers(&cfg_path);
+        if update::restarted() {
+            tracing::info!("updated to v{}", update::CURRENT);
+        }
+    }
 
-    match cli.command.unwrap_or(default_cmd) {
+    match command {
         #[cfg(any(windows, target_os = "macos"))]
         Cmd::App => tray::run(cfg_path, cli.config.is_some()),
         Cmd::Ui => block_on(Box::pin(async move {
@@ -108,6 +118,10 @@ fn main() -> Result<()> {
             println!("{base}#{token}:sites");
             let page = format!("{base}#{token}:sites");
             invite::set_opener(move || println!("A site is waiting for your approval: {page}"));
+            let updates = format!("{base}#{token}:update");
+            update::spawn_periodic(cfg_path.clone(), move |v| {
+                println!("YaziVer v{v} is available. To update: {updates}");
+            });
             server::run(Config::load(&cfg_path)?, cfg_path).await
         })),
         Cmd::Run => {
@@ -162,6 +176,16 @@ fn main() -> Result<()> {
     }
 }
 
+/// Commands that run the service (and may have been restarted by an update).
+fn is_service(command: &Cmd) -> bool {
+    match command {
+        #[cfg(any(windows, target_os = "macos"))]
+        Cmd::App => true,
+        Cmd::Run | Cmd::Ui => true,
+        _ => false,
+    }
+}
+
 fn setup(cfg_path: &Path, skip_trust: bool) -> Result<()> {
     if config::write_template(cfg_path)? {
         println!("Config created: {}", cfg_path.display());
@@ -212,11 +236,7 @@ fn add_site(
     for o in &origins {
         println!(
             "  + {o}{}",
-            if unsigned {
-                " (unsigned)"
-            } else {
-                " (signed)"
-            }
+            if unsigned { " (unsigned)" } else { " (signed)" }
         );
     }
     if let (Some(s), Some(p)) = (secret, public.as_deref()) {
@@ -224,10 +244,7 @@ fn add_site(
         print_keys(&s, p);
         println!();
         println!("To add it on other machines with the same public key:");
-        println!(
-            "  yaziver add-site {} --public-key {p}",
-            origins.join(" ")
-        );
+        println!("  yaziver add-site {} --public-key {p}", origins.join(" "));
         println!("(or copy this config.toml; it contains no secrets)");
     }
     println!();

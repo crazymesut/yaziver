@@ -149,6 +149,27 @@ Site takma adı görür, arkasındaki yazıcıyı görmez. Bir yazıcıya kilitl
 
 **Geçmiş** sekmesi son işleri listeler: saat, site, yazıcı ve basılamadıysa hatası. Ayar dosyasının yanındaki `history.jsonl` dosyasında tutulur, basılan içeriği barındırmaz.
 
+### 8. Güncellemeler
+
+Kurulu sürüm, her sekmede başlığın yanında görünür. **Güncelleme** sekmesi bunu en son yayımlanan sürümle ve son kontrol zamanıyla birlikte gösterir.
+
+- **Güncellemeleri otomatik kontrol et** (varsayılan olarak açık, `check_updates` ayarı): YaziVer günde bir kez GitHub'a en son sürümün hangisi olduğunu sorar. Yalnızca sürüm numarası alınır; hiçbir şey indirilmez veya kurulmaz. Ardından tepsi menüsünde **New version available** görünür.
+- **Şimdi kontrol et** hemen sorar.
+- Daha yeni bir sürüm varsa **vX.Y.Z sürümüne güncelle** düğmesi görünür. YaziVer, GitHub sürümünden paketi ve `SHA256SUMS.txt` dosyasını indirir, paketin SHA-256 değerini doğrular, paketi açar, yeni programın çalıştığını ve beklenen sürümü bildirdiğini kontrol eder, sonra kendini değiştirir. Çalışan yazdırma işleri önce tamamlanır (en fazla 15 sn), ardından YaziVer yeniden başlar ve **Güncelleme** sekmesini tekrar açar. Herhangi bir adım başarısız olursa hiçbir şey değişmez. Önceki sürüm bir sonraki başlatmaya kadar yenisinin yanında kalır, sonra silinir.
+
+Neyin değiştirildiği: macOS'ta uygulama paketi (`YaziVer.app`), Windows'ta YaziVer klasöründeki program dosyaları (`config.toml` ve sizin eklediğiniz diğer dosyalar kalır), Linux x64'te `yaziver` dosyası. Siteler, sertifikalar ve geçmiş ayar klasöründe durur ve bunlara dokunulmaz.
+
+Şu durumlarda **Güncelle** düğmesi sunulmaz, yerine sürüm sayfasının bağlantısı gösterilir:
+
+- YaziVer Homebrew ile kurulduysa: `brew upgrade --cask yaziver` çalıştırın.
+- Program kurulu bir sürüm değilse (örneğin `cargo build` ile derlenmiş bir dosya) ya da sistem için paket yoksa (ARM üzerinde Linux).
+- Ayar dosyası uygulama paketinin içindeyse.
+- YaziVer kendi klasörüne yazamıyorsa (örneğin yönetici izni olmadan `/usr/local/bin`): elle güncelleyin.
+
+Linux'ta yeni sürüm aynı terminalde çalışmaya devam eder ve yeni bir yönetim sayfası adresi yazar. YaziVer'i systemd ya da başka bir süreç yöneticisi altında çalıştırıyorsanız, bunun yerine dosyayı değiştirip servisi yeniden başlatarak güncelleyin: süreç yöneticisi yeniden başlayan süreci durdurur.
+
+Sağlama toplamı paketle aynı GitHub sürümünden gelir; bozuk ya da değiştirilmiş indirmelere karşı korur, ele geçirilmiş bir sürüme karşı korumaz. Bir sürümü (derleme kaynağı kanıtıyla birlikte) kendiniz doğrulamak için [CI](#ci) bölümüne bakın.
+
 ## Web sitenizi bağlama (Laravel)
 
 1. `assets/yaziver.js` dosyasını `public/js/` altına kopyalayın.
@@ -161,14 +182,18 @@ Site takma adı görür, arkasındaki yazıcıyı görmez. Bir yazıcıya kilitl
    ```php
    'yaziver' => ['secret_key' => env('YAZIVER_SECRET_KEY')],
    ```
-5. `routes/web.php` dosyasına ekleyin:
+5. Kimin yazdırabileceğini belirleyin, örneğin `AppServiceProvider::boot()` içinde:
+   ```php
+   Gate::define('yaziver-print', fn ($user) => $user->can_print);
+   ```
+6. `routes/web.php` dosyasına ekleyin:
    ```php
    use App\Http\Controllers\YaziVerController;
 
    Route::post('/yaziver/sign', [YaziVerController::class, 'sign'])
        ->middleware(['auth', 'throttle:240,1']);
    ```
-6. Sayfanıza ekleyin:
+7. Sayfanıza ekleyin:
    ```html
    <select id="yazici"></select>
    <button id="yazdir">Yazdır</button>
@@ -176,7 +201,7 @@ Site takma adı görür, arkasındaki yazıcıyı görmez. Bir yazıcıya kilitl
    <script src="/js/yaziver.js"></script>
    <script>
    const pb = new YaziVer({
-     signer: async (message) => {
+     signer: async (message, request) => {
        const r = await fetch('/yaziver/sign', {
          method: 'POST',
          headers: {
@@ -184,7 +209,7 @@ Site takma adı görür, arkasındaki yazıcıyı görmez. Bir yazıcıya kilitl
            'Accept': 'application/json',
            'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content,
          },
-         body: JSON.stringify({ message }),
+         body: JSON.stringify(request),
        });
        if (!r.ok) throw new Error('İmza alınamadı');
        return (await r.json()).signature;
@@ -201,7 +226,12 @@ Site takma adı görür, arkasındaki yazıcıyı görmez. Bir yazıcıya kilitl
    </script>
    ```
 
-Yalnızca PHP'nin yerleşik `sodium` eklentisi gerekir. İmza adresini çağırabilen herkes siteniz adına yazdırabilir; bu yüzden `auth` arkasında tutun ve gerekiyorsa kendi yetki kontrolünüzü ekleyin.
+Yalnızca PHP'nin yerleşik `sodium` eklentisi gerekir.
+
+Tarayıcı isteğin tamamını (`call`, `id`, `timestamp` ve gönderilecek `params` JSON'unun kendisi) sunucunuza gönderir. Controller kullanıcıyı (`Gate`), çağrıyı, yazıcıyı (`PRINTERS`) ve zamanı kontrol eder; imzalanacak mesajı kendisi oluşturup imzalar. İmza alabilen herkes siteniz adına yazdırabilir; bu yüzden adresi `auth`, `throttle` ve kendi kontrollerinizin arkasında tutun.
+
+> [!NOTE]
+> Bu örneğin eski sürümleri, tarayıcının gönderdiği `message` ne ise onu imzalıyordu. O mesajda params'ın yalnızca SHA-256 özeti bulunduğundan sunucu neyi imzaladığını göremiyordu. Hâlâ böyle bir adres kullanıyorsanız imza yalnızca giriş yapmış bir kullanıcının istediğini kanıtlar; neyin, nereye basıldığını değil. Büyük PDF'ler artık sunucunuzdan bir kez daha geçer; gerekirse `post_max_size` değerini artırın.
 
 Laravel kullanmıyor musunuz? Ed25519 imzası üretebilen her backend olur. Bkz. [İmzalama](#imzalama).
 
@@ -257,7 +287,7 @@ Aynı linki yönetim sayfasında, sitenin yanındaki **Paylaş** butonundan da a
 
 ```js
 const pb = new YaziVer({
-  signer,            // async (message) => base64 imza. İmzalı sitelerde zorunlu
+  signer,            // (message, request) => base64 imza (veya onun Promise'i). İmzalı sitelerde zorunlu
   url,               // string veya string[]; sırayla denenir. İsteğe bağlı
   timeout: 60000,    // istek başına zaman aşımı, ms. İsteğe bağlı
 });
@@ -272,16 +302,22 @@ Varsayılan adresler, sırasıyla: `wss://localhost:8181/ws`, `ws://localhost:81
 | `connect()` | `{ name, version, origin, signatureRequired, url }`. Şart değil: her çağrı gerekirse kendisi bağlanır |
 | `disconnect()` | Bağlantıyı kapatır |
 | `connected` | Soket açıkken `true` (özellik) |
-| `on(event, fn)` | Olaya abone olur (`hello`, `close`). Zincirlenebilir |
+| `info` | Bağlanırken servisin verdiği bilgi (`connect()` sonucu) ya da `null` (özellik) |
+| `on(event, fn)` / `off(event, fn)` | Olaya abone olur / aboneliği kaldırır (`hello`, `close`). Zincirlenebilir |
 | `getInfo()` | `{ name, version, os, arch }` |
 | `listPrinters()` | `[{ name, kind, isDefault, address? }]`; `kind` değeri `system`, `network` veya `alias` |
 | `getDefaultPrinter()` | Yazıcı adı veya `null`. Site bir yazıcıya kilitliyse o yazıcı |
-| `printRaw(printer, data, opts?)` | `{ printer, bytes, copies, jobId? }` |
-| `printPdf(printer, pdf, opts?)` | `{ printer, bytes, copies, jobId? }` |
+| `printRaw(printer, data, opts?)` | `{ printer, bytes, copies, jobId?, status }` |
+| `printPdf(printer, pdf, opts?)` | `{ printer, bytes, copies, jobId?, status }` |
 | `printPdfUrl(printer, url, opts?)` | PDF'i aynı sitenin çerezleriyle indirir, sonra basar |
 | `call(name, params)` | Düşük seviye protokol çağrısı |
 | `YaziVer.addSiteLink(publicKey, opts?)` | Statik. Dolu "site ekle" formunu açan link. `opts`: `{ site, port }` |
 | `YaziVer.check(opts?)` | Statik. `{ available: true, version }` ya da `{ available: false, reason, downloadUrl }` |
+| `YaziVer.Error` | Statik. Tüm hataların sınıfı: `e.code`, `e.message`, `e.outcomeUnknown` |
+
+`status` işin ne kadar ilerlediğini söyler: `queued` (sistemin yazdırma kuyruğu kabul etti) veya `sent` (tüm baytlar ağ yazıcısına ulaştı). İkisi de kâğıdın çıktığı anlamına gelmez: yazıcının etiketi bitmiş, kâğıt sıkışmış veya yazıcı kapalı olabilir. YaziVer bunu göremez.
+
+`signer` ikinci argüman olarak `request` = `{ call, id, timestamp, params }` alır. `params`, gönderilecek JSON'un kendisidir; böylece sunucunuz imzalamadan önce kontrol edebilir (bkz. Laravel örneği).
 
 ### Seçenekler
 
@@ -316,7 +352,12 @@ await pb.printPdf('HP', blob, { options: { paper: 'A4', fit: true } });
 try {
   await pb.printPdfUrl('HP', '/fatura/42/pdf');
 } catch (e) {
-  console.error(e.code, e.message);
+  if (e.outcomeUnknown) {
+    // Zaman aşımı veya kopan bağlantı: iş basılmış olabilir. Körü körüne tekrar denemeyin.
+    kullaniciyaSor('Fatura basıldı mı?');
+  } else {
+    console.error(e.code, e.message);
+  }
 }
 
 pb.on('close', ({ code, reason }) => console.warn('Bağlantı koptu', code, reason));
@@ -388,8 +429,9 @@ YaziVer'in ürettiği private key libsodium formatındadır (64 bayt, base64) ve
 |---|---|
 | `connect_failed` | YaziVer'e ulaşılamadı |
 | `connect_timeout` | YaziVer 5 saniye içinde yanıt vermedi |
-| `disconnected` | İstek beklerken bağlantı kapandı |
+| `disconnected` | İstek beklerken (veya gönderilemeden) bağlantı kapandı |
 | `timeout` | İstemcinin `timeout` süresinde yanıt gelmedi |
+| `signer_failed` | `signer` imza döndürmedi |
 | `origin_rejected` | Site bu bilgisayarda izinli değil |
 | `signer_missing` | Site imza istiyor ama `signer` verilmemiş |
 | `insecure_context` | İmzalama için sayfa HTTPS üzerinden ya da localhost'tan açılmalı |
@@ -397,17 +439,21 @@ YaziVer'in ürettiği private key libsodium formatındadır (64 bayt, base64) ve
 | `signature_invalid` | İmza, sitenin public key'i ile doğrulanmadı |
 | `signature_expired` | Zaman damgası izin verilen saat farkının dışında |
 | `replay` | İmza daha önce kullanılmış |
+| `busy` | Kısa sürede çok fazla imzalı istek geldi (saat farkı penceresinde 100.000'den fazla); biraz sonra tekrar deneyin |
 | `printer_not_found` | Bu adda yazıcı yok |
 | `printer_not_allowed` | Site başka bir yazıcıya kilitli |
 | `direct_network_disabled` | `allow_direct_network` kapalıyken `tcp://` adresi kullanıldı |
 | `network_error` | Ağ yazıcısına bağlanılamadı veya yazılamadı |
-| `print_failed` | CUPS, Windows spooler veya SumatraPDF hata verdi |
+| `print_failed` | CUPS, Windows spooler veya SumatraPDF hata verdi ya da kurulu değil |
+| `print_timeout` | CUPS veya SumatraPDF zamanında bitmedi (sorgular için 30 sn, iş göndermek için 2 dk, SumatraPDF için 5 dk) ve durduruldu. İş kuyrukta kalmış olabilir |
 | `fetch_failed` | `printPdfUrl` PDF'i indiremedi |
 | `bad_data` | Veri boş veya çözülemiyor, charset bilinmiyor ya da dosya PDF değil |
 | `bad_params` | Geçersiz parametre, `copies` veya PDF seçeneği |
 | `bad_request` | Bozuk mesaj |
 | `unknown_call` | Bilinmeyen `call` |
 | `internal` | YaziVer içinde beklenmeyen hata |
+
+Bir `print.*` çağrısında `timeout` ve `disconnected` için `e.outcomeUnknown` değeri `true` olur: kaybolan iş değil, yanıttır. Tekrar denemek iki kez basmaya (ikinci etiket, ikinci fiş) yol açabilir. `network_error` mesajı, hiçbir şeyin gönderilmediğini (bağlanılamadı) ya da hatadan önce kaç kopyanın tamamen gönderildiğini söyler.
 
 ## Komut satırı
 
@@ -480,11 +526,11 @@ Yukarıdaki `public_key` örnektir; gerçeğini kullanın (`yaziver keygen`).
 |---|---|---|
 | `listen` | `127.0.0.1:8182` | `ws://` sunucusunun adresi |
 | `max_message_mb` | `64` | Tek mesajın en büyük boyutu, 1-1024 MB. Çok büyük PDF'ler için artırın |
-| `max_clock_skew_secs` | `300` | İmzalı isteklerde izin verilen saat farkı, en az 10 saniye |
+| `max_clock_skew_secs` | `300` | İmzalı isteklerde izin verilen saat farkı, 10 ile 86400 saniye arası |
 | `allow_direct_network` | `false` | Sitenin gönderdiği herhangi bir `tcp://host:port` adresine basmaya izin verir |
-| `check_updates` | `true` | Tepsi uygulaması günde bir kez GitHub'a yeni sürüm var mı diye sorar |
+| `check_updates` | `true` | Günde bir kez GitHub'a yeni sürüm var mı diye sorar (tepsi uygulaması ve `yaziver ui`). Yalnızca sürüm numarası alınır; bkz. [Güncellemeler](#8-güncellemeler) |
 | `tls.enabled` | `true` | `wss://` sunucusunu çalıştırır |
-| `tls.listen` | `127.0.0.1:8181` | `wss://` sunucusunun adresi |
+| `tls.listen` | `127.0.0.1:8181` | `wss://` sunucusunun adresi. `listen` ile aynı olamaz |
 | `tls.cert`, `tls.key` | boş | Üretilen yerine kendi sertifikanızı kullanır. İkisi birlikte verilir |
 | `pdf.sumatra_path` | otomatik bulunur | SumatraPDF yolu (Windows) |
 | `sites[].origin` | zorunlu | `scheme://host[:port]`, yol olmadan |
@@ -500,7 +546,9 @@ Dosyada hiç `sites` yoksa iki varsayılan `localhost` kaydı geçerlidir.
 
 `origin` içinde `*`; protokolün, tek bir alt alan adı seviyesinin ya da portun yerine geçer: `*://localhost:*`, `https://*.mesutkurt.net`. `https://*.mesutkurt.net`; `https://mesutkurt.net` ya da `https://a.b.mesutkurt.net` ile eşleşmez. Eşleşen ilk kayıt geçerlidir.
 
-Siteler, ağ yazıcıları ve takma adlar çalışırken algılanır. Adresler, TLS, `max_message_mb` ve `max_clock_skew_secs` için yeniden başlatın.
+Siteler, ağ yazıcıları ve takma adlar çalışırken algılanır; silinen veya değişen bir sitenin açık bağlantıları kapatılır (`4003` / `1012`) ve istemci yeni kurallarla yeniden bağlanır. Adresler, TLS, `max_message_mb` ve `max_clock_skew_secs` için yeniden başlatın.
+
+Kullanılamayan bir ayar dosyası (bozuk TOML, takma adda bilinmeyen yazıcı, key'siz imzalı site, …) servisi nedenini yazarak durdurur. Geçerli ama riskli ayarlar (loopback olmayan bir adresi dinlemek, `localhost` dışında imzasız bir site, `allow_direct_network`) başlangıçta ve her yeniden yüklemede uyarı olarak loglanır. YaziVer'in yaptığı ayar değişiklikleri atomik yazılır (geçici dosya + yeniden adlandırma); bir çökme yarım dosya bırakmaz.
 
 ## HTTPS / wss ve sertifikalar
 
@@ -520,6 +568,10 @@ YaziVer hem `ws://` (8182) hem `wss://` (8181) sunar. Chrome, Edge ve Firefox lo
 - `allow_direct_network` açılmadıkça siteler yalnızca ayarlarda tanımlı ağ yazıcılarına ulaşabilir.
 - Yönetim sayfası rastgele bir yerel portta çalışır ve her açılışta değişen bir token ister.
 - Yerel sertifika otoritesi yalnızca `localhost`, `127.0.0.1` ve `::1` ile sınırlıdır.
+- Sınırlar: 128 açık bağlantı, bağlantı başına 4 ve toplamda 32 eşzamanlı istek (diğerleri bekler), mesaj başına `max_message_mb`. Sistem yazdırma komutları süre sınırını aşınca durdurulur.
+- Kapanırken (tepsi menüsü, Ctrl+C veya SIGTERM) YaziVer yeni iş almaz ve çalışan işler için 15 saniyeye kadar bekler; böylece bir etiket yarıda kesilmez.
+
+Tehdit modeli, her kontrolün neye karşı koruduğu ve neye karşı korumadığı [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md) dosyasındadır. Güvenlik açığı bildirmek için [SECURITY.md](SECURITY.md) dosyasına bakın.
 
 > [!WARNING]
 > Varsayılan ayarlar, **`localhost` veya `127.0.0.1` üzerinden, port belirtilerek açılan her sayfanın key olmadan yazdırmasına** izin verir. Üretim bilgisayarlarında `*://localhost:*` ve `*://127.0.0.1:*` sitelerini silin. Silindiklerinde demo sayfası çalışmaz.
@@ -537,6 +589,7 @@ YaziVer hem `ws://` (8182) hem `wss://` (8181) sunar. Chrome, Edge ve Firefox lo
 | Tarayıcı yerel ağ izni soruyor | **İzin ver** deyin |
 | Chrome'da çalışıyor, Safari'de çalışmıyor | Safari `wss://` ister. `yaziver trust-ca` çalıştırın |
 | Windows'ta PDF basmıyor | `SumatraPDF.exe` dosyasını `yaziver.exe` yanına koyun ya da `pdf.sumatra_path` verin |
+| Bir etiket iki kez basıldı | Sayfa `timeout`/`disconnected` sonrası tekrar denedi. Tekrar denemeden önce `e.outcomeUnknown` değerine bakın, bkz. [Hata kodları](#hata-kodları) |
 | Menüde **Not running** yazıyor | Genellikle 8182 portunu başka bir program kullanıyordur. `listen` değerini değiştirin, yeniden başlatın ve yeni adresi istemciye `url` olarak verin |
 
 ## Kaldırma
@@ -551,10 +604,14 @@ YaziVer hem `ws://` (8182) hem `wss://` (8181) sunar. Chrome, Edge ve Firefox lo
 [Rust](https://rustup.rs) kurun, sonra:
 
 ```bash
-cargo test
+cargo test                # birim + entegrasyon testleri (sahte yazıcılar, donanım gerekmez)
 cargo build --release     # target/release/yaziver  (Windows'ta .exe)
 cargo run -- ui           # yönetim sayfasıyla yerelde çalıştırır
+npm test                  # JavaScript istemci testleri (Node 20+)
+npm run typecheck         # TypeScript tanımları
 ```
+
+Tüm kontrollerin listesi [CONTRIBUTING.md](CONTRIBUTING.md), gerçek yazıcıyla yapılması gereken testler [docs/HARDWARE_TESTING.md](docs/HARDWARE_TESTING.md) dosyasındadır.
 
 ### macOS uygulamasını paketleme
 
@@ -584,7 +641,16 @@ codesign --force -s - "$APP"   # ad-hoc imza
 
 ### CI
 
-[.github/workflows/build.yml](.github/workflows/build.yml); Windows x64, macOS (universal) ve Linux x64 paketlerini derler. `v*` etiketlerinde veya elle çalışır, paketleri workflow artifact'i olarak yükler. `v*` etiketinde ayrıca GitHub Release olarak yayınlar.
+[.github/workflows/ci.yml](.github/workflows/ci.yml) her push ve pull request'te çalışır: Linux, macOS ve Windows'ta biçim kontrolü, Clippy, birim ve entegrasyon testleri ve release derlemesi; JavaScript testleri, TypeScript tanımları ve npm paket içeriği; ve `cargo audit`.
+
+[.github/workflows/build.yml](.github/workflows/build.yml); Windows x64, macOS (universal) ve Linux x64 paketlerini derler. `v*` etiketlerinde veya elle çalışır, paketleri workflow artifact'i olarak yükler. `v*` etiketinde ayrıca `SHA256SUMS.txt` ve imzalı derleme kaynağı kanıtı (build provenance attestation) ile GitHub Release olarak yayınlar. İndirdiğiniz dosyayı kontrol etmek için:
+
+```bash
+shasum -a 256 -c SHA256SUMS.txt --ignore-missing
+gh attestation verify YaziVer-macos.zip --repo crazymesut/yaziver
+```
+
+Paketler ücretli bir sertifikayla kod imzalı değildir: macOS Gatekeeper uyarısı gösterir, Windows SmartScreen uyarabilir. Bkz. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#releases).
 
 ### Proje yapısı
 
@@ -596,6 +662,8 @@ codesign --force -s - "$APP"   # ad-hoc imza
 | `assets/lang/` | Çeviriler, dil başına bir JSON dosyası. Yeni dil için `en.json` dosyasını `xx.json` olarak kopyalayın, çevirin ve yeniden derleyin |
 | `assets/icons/` | Uygulama, tepsi ve Windows ikonları |
 | `examples/` | HTML, JavaScript, Vue, React, Angular ve Laravel örnekleri |
+| `tests/` | Entegrasyon testleri (gerçek servis, sahte yazıcılar) ve `tests/js/` istemci testleri |
+| `docs/` | Mimari, güvenlik modeli, donanım test listesi |
 | `config.example.toml` | Ayar şablonu, binary içine de gömülür |
 
 ## Lisans

@@ -23,7 +23,11 @@ impl std::fmt::Display for UserError {
 
 impl std::error::Error for UserError {}
 
-pub(crate) fn user(code: &'static str, arg: impl ToString, message: impl Into<String>) -> anyhow::Error {
+pub(crate) fn user(
+    code: &'static str,
+    arg: impl ToString,
+    message: impl Into<String>,
+) -> anyhow::Error {
     UserError {
         code,
         arg: arg.to_string(),
@@ -46,28 +50,45 @@ fn ensure_free(path: &Path, origins: &[String]) -> Result<()> {
 pub fn origins_for(input: &str) -> Result<Vec<String>> {
     let input = input.trim().to_ascii_lowercase();
     if input.is_empty() {
-        return Err(user("address_empty", "", "Enter the site address, e.g. mesutkurt.net"));
+        return Err(user(
+            "address_empty",
+            "",
+            "Enter the site address, e.g. mesutkurt.net",
+        ));
     }
     let (scheme, rest) = input.split_once("://").unwrap_or(("https", &input));
     if !matches!(scheme, "http" | "https") {
-        return Err(user("address_scheme", "", "The address must start with http:// or https://"));
+        return Err(user(
+            "address_scheme",
+            "",
+            "The address must start with http:// or https://",
+        ));
     }
     let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
     let (host, port) = match authority.split_once(':') {
         Some((h, p)) => {
-            let n: u16 = p.parse().map_err(|_| user("port_invalid", p, format!("Invalid port: {p}")))?;
+            let n: u16 = p
+                .parse()
+                .map_err(|_| user("port_invalid", p, format!("Invalid port: {p}")))?;
             (h, Some(n))
         }
         None => (authority, None),
     };
     if !host.is_ascii() {
-        return Err(user("address_idn", "", "Enter internationalized domain names in their xn-- form"));
+        return Err(user(
+            "address_idn",
+            "",
+            "Enter internationalized domain names in their xn-- form",
+        ));
     }
-    let label_ok = |l: &str| {
-        !l.is_empty() && l.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
-    };
+    let label_ok =
+        |l: &str| !l.is_empty() && l.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
     if !host.split('.').all(label_ok) || (host != "localhost" && !host.contains('.')) {
-        return Err(user("address_invalid", authority, format!("'{authority}' is not a valid site address")));
+        return Err(user(
+            "address_invalid",
+            authority,
+            format!("'{authority}' is not a valid site address"),
+        ));
     }
     // Browsers omit the default port from the Origin header.
     let default_port = if scheme == "https" { 443 } else { 80 };
@@ -93,7 +114,11 @@ pub fn origins_for(input: &str) -> Result<Vec<String>> {
 /// Extracts the public key from a pasted key. 32 bytes: public, 64 bytes: private.
 pub fn public_from_any(key: &str) -> Result<String> {
     let bytes = B64.decode(key.trim()).map_err(|_| {
-        user("key_unreadable", "", "The key could not be read. Make sure you copied all of it")
+        user(
+            "key_unreadable",
+            "",
+            "The key could not be read. Make sure you copied all of it",
+        )
     })?;
     match bytes.len() {
         32 => {
@@ -107,7 +132,11 @@ pub fn public_from_any(key: &str) -> Result<String> {
                 .map_err(|_| user("key_invalid", "", "Invalid private key"))?;
             Ok(B64.encode(sk.verifying_key().to_bytes()))
         }
-        n => Err(user("key_invalid", "", format!("This is not a YaziVer key ({n} bytes)"))),
+        n => Err(user(
+            "key_invalid",
+            "",
+            format!("This is not a YaziVer key ({n} bytes)"),
+        )),
     }
 }
 
@@ -155,7 +184,8 @@ pub fn edit(
         .get_mut("sites")
         .and_then(|s| s.as_array_of_tables_mut())
         .ok_or_else(|| user("site_not_found", "", "Site to edit not found"))?;
-    let origin_of = |t: &toml_edit::Table| t.get("origin").and_then(|o| o.as_str()).map(String::from);
+    let origin_of =
+        |t: &toml_edit::Table| t.get("origin").and_then(|o| o.as_str()).map(String::from);
     let is_target = |t: &toml_edit::Table| origin_of(t).is_some_and(|o| origins.contains(&o));
     let mut edited = sites
         .iter()
@@ -178,7 +208,11 @@ pub fn edit(
     };
     for t in sites.iter().filter(|t| !is_target(t)) {
         if let Some(o) = origin_of(t).filter(|o| new_origins.contains(o)) {
-            return Err(user("site_exists", &o, format!("{o} already exists in another entry")));
+            return Err(user(
+                "site_exists",
+                &o,
+                format!("{o} already exists in another entry"),
+            ));
         }
     }
     sites.retain(|t| !is_target(t));
@@ -227,11 +261,26 @@ mod tests {
     #[test]
     fn addresses() {
         let o = |s| origins_for(s).unwrap();
-        assert_eq!(o("mesutkurt.net"), ["https://mesutkurt.net", "https://www.mesutkurt.net"]);
-        assert_eq!(o("https://WWW.mesutkurt.net/a?b"), ["https://www.mesutkurt.net", "https://mesutkurt.net"]);
+        assert_eq!(
+            o("mesutkurt.net"),
+            ["https://mesutkurt.net", "https://www.mesutkurt.net"]
+        );
+        assert_eq!(
+            o("https://WWW.mesutkurt.net/a?b"),
+            ["https://www.mesutkurt.net", "https://mesutkurt.net"]
+        );
         assert_eq!(o("http://depo.local:8080"), ["http://depo.local:8080"]);
         assert_eq!(o("192.168.1.9"), ["https://192.168.1.9"]);
-        for bad in ["", "xxxx", "*.com", "https://*", "ftp://a.com", "a@b.com", "a..com", "şeker.com"] {
+        for bad in [
+            "",
+            "xxxx",
+            "*.com",
+            "https://*",
+            "ftp://a.com",
+            "a@b.com",
+            "a..com",
+            "şeker.com",
+        ] {
             assert!(origins_for(bad).is_err(), "{bad}");
         }
     }
@@ -249,7 +298,13 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("config.toml");
         let d = define(&path, "mesutkurt.net", Some("Zebra")).unwrap();
-        let find = |o: &str| Config::load(&path).unwrap().sites.into_iter().find(|s| s.origin == o);
+        let find = |o: &str| {
+            Config::load(&path)
+                .unwrap()
+                .sites
+                .into_iter()
+                .find(|s| s.origin == o)
+        };
         // Only the printer changes; the key is kept.
         edit(&path, &d.origins, None, None, Some("HP")).unwrap();
         let s = find("https://mesutkurt.net").unwrap();
@@ -284,9 +339,22 @@ mod tests {
         remove(&path, &d.origins).unwrap();
         assert_eq!(Config::load(&path).unwrap().sites.len(), 2);
         add(&path, "mesutkurt.net", &d.secret, Some("Zebra")).unwrap();
-        assert!(Config::load(&path).unwrap().sites.iter().filter(|s| s.printer.as_deref() == Some("Zebra")).count() == 2);
+        assert!(
+            Config::load(&path)
+                .unwrap()
+                .sites
+                .iter()
+                .filter(|s| s.printer.as_deref() == Some("Zebra"))
+                .count()
+                == 2
+        );
         assert!(!fs::read_to_string(&path).unwrap().contains(&d.secret));
-        let all: Vec<_> = Config::load(&path).unwrap().sites.into_iter().map(|s| s.origin).collect();
+        let all: Vec<_> = Config::load(&path)
+            .unwrap()
+            .sites
+            .into_iter()
+            .map(|s| s.origin)
+            .collect();
         remove(&path, &all).unwrap();
         assert!(Config::load(&path).unwrap().sites.is_empty());
         // Must be possible to add again after everything was deleted.

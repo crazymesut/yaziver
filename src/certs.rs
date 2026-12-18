@@ -69,7 +69,10 @@ pub fn ensure(paths: &CertPaths) -> Result<Outcome> {
 
     let (ca_key, created) = if paths.ca_key.exists() && paths.ca_cert.exists() {
         let pem = fs::read_to_string(&paths.ca_key).context("could not read the CA key")?;
-        (KeyPair::from_pem(&pem).context("the CA key is corrupt")?, false)
+        (
+            KeyPair::from_pem(&pem).context("the CA key is corrupt")?,
+            false,
+        )
     } else {
         let key = KeyPair::generate()?;
         let cert = ca_params()?.self_signed(&key)?;
@@ -142,6 +145,15 @@ fn ca_params() -> Result<CertificateParams> {
 }
 
 fn issue_leaf(paths: &CertPaths, ca_key: &KeyPair) -> Result<()> {
+    // The expiry record is written last. Removing it first means that if anything below
+    // fails halfway (full disk, crash), the next start sees no record and issues again,
+    // instead of trusting a key and certificate that may not belong together.
+    match fs::remove_file(&paths.meta) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+            return Err(e).context("could not update the certificate record")
+        }
+        _ => {}
+    }
     let ca = ca_params()?.self_signed(ca_key)?;
 
     let mut p = CertificateParams::new(vec!["localhost".to_string()])?;
@@ -404,6 +416,39 @@ mod tests {
         assert_ne!(first_leaf, fs::read_to_string(&paths.leaf_cert).unwrap());
         verify(&trusted_ca, &paths.leaf_cert, "localhost").unwrap();
         assert!(leaf_expiry(&paths).unwrap() > OffsetDateTime::now_utc() + Duration::days(800));
+    }
+
+    #[test]
+    fn interrupted_renewal_is_repaired_on_the_next_start() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = CertPaths::new(dir.path());
+        ensure(&paths).unwrap();
+        // As if a renewal stopped after writing the new key: record gone, cert stale.
+        fs::remove_file(&paths.meta).unwrap();
+        fs::write(&paths.leaf_key, "garbage").unwrap();
+        assert_eq!(ensure(&paths).unwrap(), Outcome::LeafRenewed);
+        verify(&paths.ca_cert, &paths.leaf_cert, "localhost").unwrap();
+        // A missing CA is recreated (and reported, since it must be trusted again).
+        fs::remove_file(&paths.ca_key).unwrap();
+        assert_eq!(ensure(&paths).unwrap(), Outcome::CaCreated);
+        // A corrupt CA key is an error, not a panic.
+        fs::write(&paths.ca_key, "not a key").unwrap();
+        assert!(ensure(&paths).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn private_keys_are_readable_only_by_the_owner() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let paths = CertPaths::new(dir.path());
+        ensure(&paths).unwrap();
+        for key in [&paths.ca_key, &paths.leaf_key] {
+            assert_eq!(
+                fs::metadata(key).unwrap().permissions().mode() & 0o777,
+                0o600
+            );
+        }
     }
 
     #[test]

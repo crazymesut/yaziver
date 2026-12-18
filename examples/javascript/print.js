@@ -6,8 +6,9 @@
  */
 import './yaziver.js'; // registers window.YaziVer
 
-// Only needed for sites with a key. Point it at your own signing endpoint.
-async function signer(message) {
+// Only needed for sites with a key. Point it at your own signing endpoint, which should
+// check the request (who is asking, which printer) before signing it: see examples/laravel.
+async function signer(message, request) {
   const res = await fetch('/yaziver/sign', {
     method: 'POST',
     headers: {
@@ -15,7 +16,7 @@ async function signer(message) {
       Accept: 'application/json',
       'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]')?.content ?? '',
     },
-    body: JSON.stringify({ message }),
+    body: JSON.stringify(request),
   });
   if (!res.ok) throw new Error('Could not get a signature');
   return (await res.json()).signature;

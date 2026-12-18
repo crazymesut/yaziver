@@ -149,6 +149,27 @@ On the **Printers** tab, click **Add printer**, enter a name and the IP address 
 
 The **History** tab lists recent jobs: time, site, printer, and the error if a job failed. It is stored in `history.jsonl` next to the config file and contains no printed content.
 
+### 8. Updates
+
+The installed version is shown next to the title on every tab. The **Updates** tab shows it again with the latest released version and when it was last checked.
+
+- **Check for updates automatically** (on by default, the `check_updates` setting): once a day YaziVer asks GitHub which version is the latest. Only the version number is fetched; nothing is downloaded or installed. The tray menu then shows **New version available**.
+- **Check now** asks right away.
+- **Update to vX.Y.Z** appears when a newer version exists. YaziVer downloads the release package and `SHA256SUMS.txt` from the GitHub release, checks the package's SHA-256, unpacks it, checks that the new program runs and reports the expected version, then replaces itself. Running print jobs are finished first (up to 15 s), then YaziVer restarts and opens the **Updates** tab again. If any step fails, nothing is changed. The previous version is kept next to the new one until the next start, then deleted.
+
+What is replaced: the app bundle on macOS (`YaziVer.app`), the program files in the YaziVer folder on Windows (`config.toml` and other files you added stay), the `yaziver` binary on Linux x64. Sites, certificates and history are in the config folder and are not touched.
+
+The **Update** button is not offered, and the release page is linked instead, when:
+
+- YaziVer was installed with Homebrew: run `brew upgrade --cask yaziver`.
+- The program is not an installed release (for example a `cargo build` binary), or there is no package for the system (Linux on ARM).
+- The config file is inside the app bundle.
+- YaziVer cannot write to its own folder (for example `/usr/local/bin` without admin rights): update it by hand.
+
+On Linux, the new version keeps running in the same terminal and prints a new management page address. If you run YaziVer under systemd or another supervisor, update by replacing the binary and restarting the service instead: the supervisor would stop the restarted process.
+
+The checksum comes from the same GitHub release as the package, so it protects against broken or altered downloads, not against a compromised release. To check a release yourself (including its build provenance), see [CI](#ci).
+
 ## Connecting your website (Laravel)
 
 1. Copy `assets/yaziver.js` to `public/js/`.
@@ -161,14 +182,18 @@ The **History** tab lists recent jobs: time, site, printer, and the error if a j
    ```php
    'yaziver' => ['secret_key' => env('YAZIVER_SECRET_KEY')],
    ```
-5. Add to `routes/web.php`:
+5. Decide who may print, e.g. in `AppServiceProvider::boot()`:
+   ```php
+   Gate::define('yaziver-print', fn ($user) => $user->can_print);
+   ```
+6. Add to `routes/web.php`:
    ```php
    use App\Http\Controllers\YaziVerController;
 
    Route::post('/yaziver/sign', [YaziVerController::class, 'sign'])
        ->middleware(['auth', 'throttle:240,1']);
    ```
-6. On your page:
+7. On your page:
    ```html
    <select id="printer"></select>
    <button id="print">Print</button>
@@ -176,7 +201,7 @@ The **History** tab lists recent jobs: time, site, printer, and the error if a j
    <script src="/js/yaziver.js"></script>
    <script>
    const pb = new YaziVer({
-     signer: async (message) => {
+     signer: async (message, request) => {
        const r = await fetch('/yaziver/sign', {
          method: 'POST',
          headers: {
@@ -184,7 +209,7 @@ The **History** tab lists recent jobs: time, site, printer, and the error if a j
            'Accept': 'application/json',
            'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content,
          },
-         body: JSON.stringify({ message }),
+         body: JSON.stringify(request),
        });
        if (!r.ok) throw new Error('Could not get a signature');
        return (await r.json()).signature;
@@ -201,7 +226,12 @@ The **History** tab lists recent jobs: time, site, printer, and the error if a j
    </script>
    ```
 
-Only PHP's built-in `sodium` extension is needed. Anyone who can call the signing endpoint can print as your site, so keep it behind `auth` and add your own authorization check where appropriate.
+Only PHP's built-in `sodium` extension is needed.
+
+The browser sends the whole request (`call`, `id`, `timestamp` and the exact `params` JSON) to your server. The controller checks the user (`Gate`), the call, the printer (`PRINTERS`) and the time, then builds and signs the message itself. Anyone who can get a signature can print as your site, so keep the endpoint behind `auth`, `throttle` and your own checks.
+
+> [!NOTE]
+> Older versions of this example signed whatever `message` the browser sent. That message holds only a SHA-256 hash of the params, so the server could not see what it was signing. If you still use such an endpoint, it only proves that a logged-in user asked, not what is printed or where. Large PDFs now pass through your server once more; raise `post_max_size` if needed.
 
 Not using Laravel? Any backend that can create an Ed25519 signature works. See [Signing](#signing).
 
@@ -257,7 +287,7 @@ You can also get such a link from the management page, with the **Share** button
 
 ```js
 const pb = new YaziVer({
-  signer,            // async (message) => base64 signature. Required for signed sites
+  signer,            // (message, request) => base64 signature (or a Promise of one). Required for signed sites
   url,               // string or string[]; tried in order. Optional
   timeout: 60000,    // per-request timeout in ms. Optional
 });
@@ -272,16 +302,22 @@ Default URLs, in order: `wss://localhost:8181/ws`, `ws://localhost:8182/ws`, `ws
 | `connect()` | `{ name, version, origin, signatureRequired, url }`. Optional: every call connects on demand |
 | `disconnect()` | Closes the connection |
 | `connected` | `true` while the socket is open (property) |
-| `on(event, fn)` | Subscribes to an event (`hello`, `close`). Chainable |
+| `info` | What the service said on connect (`connect()`'s result), or `null` (property) |
+| `on(event, fn)` / `off(event, fn)` | Subscribes to / unsubscribes from an event (`hello`, `close`). Chainable |
 | `getInfo()` | `{ name, version, os, arch }` |
 | `listPrinters()` | `[{ name, kind, isDefault, address? }]`; `kind` is `system`, `network` or `alias` |
 | `getDefaultPrinter()` | Printer name or `null`. If the site is locked to a printer, that printer |
-| `printRaw(printer, data, opts?)` | `{ printer, bytes, copies, jobId? }` |
-| `printPdf(printer, pdf, opts?)` | `{ printer, bytes, copies, jobId? }` |
+| `printRaw(printer, data, opts?)` | `{ printer, bytes, copies, jobId?, status }` |
+| `printPdf(printer, pdf, opts?)` | `{ printer, bytes, copies, jobId?, status }` |
 | `printPdfUrl(printer, url, opts?)` | Downloads the PDF with same-origin cookies, then prints it |
 | `call(name, params)` | Low-level protocol call |
 | `YaziVer.addSiteLink(publicKey, opts?)` | Static. Link that opens the pre-filled "add site" form. `opts`: `{ site, port }` |
 | `YaziVer.check(opts?)` | Static. `{ available: true, version }` or `{ available: false, reason, downloadUrl }` |
+| `YaziVer.Error` | Static. The class of every error: `e.code`, `e.message`, `e.outcomeUnknown` |
+
+`status` says how far the job got: `queued` (the system print queue accepted it) or `sent` (every byte reached the network printer). Neither means the paper has come out: a printer can still be out of labels, jammed or offline. YaziVer cannot see that.
+
+`signer` gets `request` = `{ call, id, timestamp, params }` as a second argument. `params` is the exact JSON that is sent, so your server can check it before signing (see the Laravel example).
 
 ### Options
 
@@ -316,7 +352,12 @@ await pb.printPdf('HP', blob, { options: { paper: 'A4', fit: true } });
 try {
   await pb.printPdfUrl('HP', '/invoices/42/pdf');
 } catch (e) {
-  console.error(e.code, e.message);
+  if (e.outcomeUnknown) {
+    // Timeout or dropped connection: the job may have printed. Do not retry blindly.
+    askUser('Did the invoice print?');
+  } else {
+    console.error(e.code, e.message);
+  }
 }
 
 pb.on('close', ({ code, reason }) => console.warn('Disconnected', code, reason));
@@ -388,8 +429,9 @@ The private key produced by YaziVer is in libsodium format (64 bytes, base64) an
 |---|---|
 | `connect_failed` | Could not reach YaziVer |
 | `connect_timeout` | YaziVer did not answer within 5 seconds |
-| `disconnected` | The connection closed while a request was pending |
+| `disconnected` | The connection closed while a request was pending (or before it could be sent) |
 | `timeout` | No response within the client's `timeout` |
+| `signer_failed` | The `signer` did not return a signature |
 | `origin_rejected` | The site is not allowed on this computer |
 | `signer_missing` | The site requires signatures but no `signer` was given |
 | `insecure_context` | Signing needs a page served over HTTPS or from localhost |
@@ -397,17 +439,21 @@ The private key produced by YaziVer is in libsodium format (64 bytes, base64) an
 | `signature_invalid` | The signature does not verify against the site's public key |
 | `signature_expired` | The timestamp is outside the allowed clock difference |
 | `replay` | The signature was already used |
+| `busy` | Too many signed requests in a short time (more than 100,000 within the clock window); try again shortly |
 | `printer_not_found` | No printer with that name |
 | `printer_not_allowed` | The site is locked to another printer |
 | `direct_network_disabled` | A `tcp://` address was used while `allow_direct_network` is off |
 | `network_error` | Could not connect or write to the network printer |
-| `print_failed` | CUPS, the Windows spooler or SumatraPDF reported an error |
+| `print_failed` | CUPS, the Windows spooler or SumatraPDF reported an error, or is not installed |
+| `print_timeout` | CUPS or SumatraPDF did not finish in time (30 s for queries, 2 min to submit a job, 5 min for SumatraPDF) and was stopped. The job may still be in the queue |
 | `fetch_failed` | `printPdfUrl` could not download the PDF |
 | `bad_data` | Empty or undecodable data, unknown charset, or not a PDF |
 | `bad_params` | Invalid parameters, `copies` or PDF options |
 | `bad_request` | Malformed message |
 | `unknown_call` | Unknown `call` |
 | `internal` | Unexpected error inside YaziVer |
+
+For `timeout` and `disconnected` on a `print.*` call, `e.outcomeUnknown` is `true`: the answer was lost, not necessarily the job. Retrying may print twice (a second label, a second receipt). `network_error` says in its message whether nothing was sent (could not connect) or how many copies were fully sent before the failure.
 
 ## Command line
 
@@ -480,11 +526,11 @@ The `public_key` above is a placeholder; use a real one (`yaziver keygen`).
 |---|---|---|
 | `listen` | `127.0.0.1:8182` | Address of the `ws://` server |
 | `max_message_mb` | `64` | Maximum size of one message, 1-1024 MB. Raise it for very large PDFs |
-| `max_clock_skew_secs` | `300` | Allowed clock difference for signed requests, at least 10 seconds |
+| `max_clock_skew_secs` | `300` | Allowed clock difference for signed requests, 10 to 86400 seconds |
 | `allow_direct_network` | `false` | Allow printing to any `tcp://host:port` sent by a site |
-| `check_updates` | `true` | The tray app asks GitHub once a day whether a newer version exists |
+| `check_updates` | `true` | Ask GitHub once a day whether a newer version exists (tray app and `yaziver ui`). Only the version number is fetched; see [Updates](#8-updates) |
 | `tls.enabled` | `true` | Run the `wss://` server |
-| `tls.listen` | `127.0.0.1:8181` | Address of the `wss://` server |
+| `tls.listen` | `127.0.0.1:8181` | Address of the `wss://` server. Must differ from `listen` |
 | `tls.cert`, `tls.key` | unset | Use your own certificate instead of the generated one. Set both |
 | `pdf.sumatra_path` | auto-detected | Path to SumatraPDF (Windows) |
 | `sites[].origin` | required | `scheme://host[:port]`, without a path |
@@ -500,7 +546,9 @@ If the file has no `sites` at all, the two default `localhost` entries apply.
 
 In `origin`, `*` matches the scheme, one subdomain level or the port: `*://localhost:*`, `https://*.mesutkurt.net`. `https://*.mesutkurt.net` does not match `https://mesutkurt.net` or `https://a.b.mesutkurt.net`. The first matching entry wins.
 
-Sites, network printers and aliases are picked up while running. Addresses, TLS, `max_message_mb` and `max_clock_skew_secs` need a restart.
+Sites, network printers and aliases are picked up while running; open connections of a site that was removed or changed are closed (`4003` / `1012`), and the client reconnects with the new rules. Addresses, TLS, `max_message_mb` and `max_clock_skew_secs` need a restart.
+
+A config that cannot be used (bad TOML, unknown printer in an alias, a signed site without a key, …) stops the service with the reason. Risky but valid settings, such as listening on a non-loopback address, an unsigned site that is not `localhost`, or `allow_direct_network`, are logged as warnings at start and on every reload. Config changes made by YaziVer are written atomically (temporary file + rename), so a crash never leaves half a file.
 
 ## HTTPS / wss and certificates
 
@@ -520,6 +568,10 @@ YaziVer serves both `ws://` (8182) and `wss://` (8181). Chrome, Edge and Firefox
 - Sites can reach only the network printers defined in the config, unless `allow_direct_network` is enabled.
 - The management page runs on a random local port and requires a token that changes on every launch.
 - The local certificate authority is name-constrained to `localhost`, `127.0.0.1` and `::1`.
+- Limits: 128 open connections, 4 requests in progress per connection and 32 in total (others wait), `max_message_mb` per message. System print commands are stopped after their time limit.
+- On quit (tray menu, Ctrl+C or SIGTERM) YaziVer stops taking new work and waits up to 15 seconds for running jobs, so a label is not cut in half.
+
+The threat model, what each check protects against and what it does not, is in [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md). To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 > [!WARNING]
 > The default config allows **any page served from `localhost` or `127.0.0.1` on any explicit port to print without a key**. On production computers, delete the `*://localhost:*` and `*://127.0.0.1:*` sites. The demo page stops working once they are deleted.
@@ -537,6 +589,7 @@ YaziVer serves both `ws://` (8182) and `wss://` (8181). Chrome, Edge and Firefox
 | Browser asks about local network access | Click **Allow** |
 | Works in Chrome but not in Safari | Safari needs `wss://`. Run `yaziver trust-ca` |
 | PDF does not print on Windows | Put `SumatraPDF.exe` next to `yaziver.exe` or set `pdf.sumatra_path` |
+| A label printed twice | The page retried after `timeout`/`disconnected`. Check `e.outcomeUnknown` before retrying, see [Error codes](#error-codes) |
 | Menu says **Not running** | Usually port 8182 is taken by another program. Change `listen`, restart, and pass the new address as `url` to the client |
 
 ## Uninstalling
@@ -551,10 +604,14 @@ YaziVer serves both `ws://` (8182) and `wss://` (8181). Chrome, Edge and Firefox
 Install [Rust](https://rustup.rs), then:
 
 ```bash
-cargo test
+cargo test                # unit + integration tests (fake printers, no hardware needed)
 cargo build --release     # target/release/yaziver  (.exe on Windows)
 cargo run -- ui           # run locally with the management page
+npm test                  # JavaScript client tests (Node 20+)
+npm run typecheck         # TypeScript definitions
 ```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the full list of checks, and [docs/HARDWARE_TESTING.md](docs/HARDWARE_TESTING.md) for what must be tested on real printers.
 
 ### Building the macOS app
 
@@ -584,7 +641,16 @@ The result is for the architecture you build on.
 
 ### CI
 
-[.github/workflows/build.yml](.github/workflows/build.yml) builds packages for Windows x64, macOS (universal) and Linux x64. It runs on `v*` tags or manually, and uploads the packages as workflow artifacts. A `v*` tag also publishes them as a GitHub Release.
+[.github/workflows/ci.yml](.github/workflows/ci.yml) runs on every push and pull request: formatting, Clippy, unit and integration tests and a release build on Linux, macOS and Windows; the JavaScript tests, the TypeScript definitions and the npm package contents; and `cargo audit`.
+
+[.github/workflows/build.yml](.github/workflows/build.yml) builds packages for Windows x64, macOS (universal) and Linux x64. It runs on `v*` tags or manually, and uploads the packages as workflow artifacts. A `v*` tag also publishes them as a GitHub Release with `SHA256SUMS.txt` and a signed build provenance attestation. To check a download:
+
+```bash
+shasum -a 256 -c SHA256SUMS.txt --ignore-missing
+gh attestation verify YaziVer-macos.zip --repo crazymesut/yaziver
+```
+
+The packages are not code-signed with a paid certificate: macOS shows a Gatekeeper warning and Windows SmartScreen may warn. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#releases).
 
 ### Project layout
 
@@ -596,6 +662,8 @@ The result is for the architecture you build on.
 | `assets/lang/` | Translations, one JSON file per language. To add a language, copy `en.json` to `xx.json`, translate it and rebuild |
 | `assets/icons/` | App, tray and Windows icons |
 | `examples/` | HTML, JavaScript, Vue, React, Angular and Laravel examples |
+| `tests/` | Integration tests (real service, fake printers) and `tests/js/` client tests |
+| `docs/` | Architecture, security model, hardware test checklist |
 | `config.example.toml` | Config template, also embedded in the binary |
 
 ## License

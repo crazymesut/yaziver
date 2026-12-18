@@ -14,9 +14,12 @@ jobs:
   macos:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
           targets: aarch64-apple-darwin,x86_64-apple-darwin
       - run: cargo test --release --locked
       - run: |
@@ -48,7 +51,7 @@ jobs:
           codesign --force -s - "$APP"
           codesign --verify --strict "$APP"
           ditto -c -k --keepParent "$APP" dist/YaziVer-macos.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: macos
           path: dist/*
@@ -56,8 +59,12 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
       - run: cargo test --release --locked
       - run: cargo build --release --locked
         env:
@@ -81,7 +88,7 @@ jobs:
           $p = Start-Process out/YaziVer/yaziver.exe -ArgumentList --version -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "yaziver.exe does not run" }
           Compress-Archive -Path out/YaziVer -DestinationPath dist/YaziVer-windows-x64.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: windows
           path: dist/*
@@ -90,8 +97,12 @@ jobs:
     # Oldest available runner, so the binary works with older glibc versions.
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
       - run: cargo test --release --locked
       - run: cargo build --release --locked
       - name: Package
@@ -99,7 +110,7 @@ jobs:
           mkdir -p out/YaziVer dist
           cp target/release/yaziver config.example.toml assets/yaziver.js README.md README.tr.md LICENSE out/YaziVer/
           tar -czf dist/YaziVer-linux-x64.tar.gz -C out YaziVer
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: linux
           path: dist/*
@@ -110,17 +121,24 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      # Signed build provenance: `gh attestation verify <file> --repo crazymesut/yaziver`
+      id-token: write
+      attestations: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: dist
           merge-multiple: true
+      - name: Checksums
+        run: (cd dist && sha256sum YaziVer-* > SHA256SUMS.txt && cat SHA256SUMS.txt)
+      - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: dist/YaziVer-*
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
         run: |
-          (cd dist && sha256sum YaziVer-* > SHA256SUMS.txt)
           gh release create "$TAG" dist/* --repo "$REPO" --verify-tag \
             --title "YaziVer $TAG" --generate-notes

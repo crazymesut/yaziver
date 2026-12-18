@@ -7,14 +7,15 @@ listen = "127.0.0.1:8182"
 # Maximum size of a single message (MB). Increase it if you send very large PDFs.
 max_message_mb = 64
 
-# Accepted clock difference for signed requests (seconds).
+# Accepted clock difference for signed requests (seconds, 10 to 86400).
 max_clock_skew_secs = 300
 
 # If true, sites can also send raw data to "tcp://ip:port" addresses that are not
 # defined below. Keeping this off is recommended.
 allow_direct_network = false
 
-# The tray app asks GitHub once a day whether a newer version exists.
+# Ask GitHub once a day whether a newer version exists (tray app and `yaziver ui`).
+# Only the version number is fetched; installing is up to you (Updates tab).
 check_updates = true
 
 [tls]
@@ -22,6 +23,7 @@ check_updates = true
 # automatically and renewed before they expire. Once per machine:
 #   yaziver setup
 enabled = true
+# Must be a different port from `listen` above.
 listen = "127.0.0.1:8181"
 # To use your own certificate, set both:
 # cert = "C:/path/localhost.pem"

@@ -34,7 +34,11 @@ struct State {
     opened: Option<Instant>,
 }
 
-static STATE: Mutex<State> = Mutex::new(State { pending: None, opener: None, opened: None });
+static STATE: Mutex<State> = Mutex::new(State {
+    pending: None,
+    opener: None,
+    opened: None,
+});
 
 fn state() -> std::sync::MutexGuard<'static, State> {
     STATE.lock().unwrap_or_else(|e| e.into_inner())
@@ -45,8 +49,14 @@ pub fn set_opener(open: impl Fn() + Send + 'static) {
     state().opener = Some(Box::new(open));
 }
 
-fn public_key(key: &str) -> Result<String> {
-    let bad = || user("key_invalid", "", "The link does not contain a valid public key");
+pub(crate) fn public_key(key: &str) -> Result<String> {
+    let bad = || {
+        user(
+            "key_invalid",
+            "",
+            "The link does not contain a valid public key",
+        )
+    };
     // Exactly 32 bytes: a private key (64 bytes) must never travel in a link.
     let bytes = B64URL.decode(key).map_err(|_| bad())?;
     if bytes.len() != 32 {
@@ -62,17 +72,30 @@ fn prepare(path: &Path, site: &str, key: &str) -> Result<Request> {
     let origins = sites::origins_for(site)?;
     let cfg = Config::load(path)?;
     if let Some(s) = cfg.sites.iter().find(|s| origins.contains(&s.origin)) {
-        return Err(user("site_exists", &s.origin, format!("{} is already defined", s.origin)));
+        return Err(user(
+            "site_exists",
+            &s.origin,
+            format!("{} is already defined", s.origin),
+        ));
     }
     let mut id = [0u8; 16];
-    getrandom::fill(&mut id).map_err(|e| anyhow::anyhow!("could not generate random bytes: {e}"))?;
-    Ok(Request { id: hex::encode(id), origins, public })
+    getrandom::fill(&mut id)
+        .map_err(|e| anyhow::anyhow!("could not generate random bytes: {e}"))?;
+    Ok(Request {
+        id: hex::encode(id),
+        origins,
+        public,
+    })
 }
 
 /// Stores a request from a link and brings up the management page.
 pub fn submit(path: &Path, site: &str, key: &str) -> Result<()> {
     if state().opener.is_none() {
-        return Err(user("no_ui", "", "YaziVer is running without its management page"));
+        return Err(user(
+            "no_ui",
+            "",
+            "YaziVer is running without its management page",
+        ));
     }
     let request = prepare(path, site, key)?;
     let mut st = state();
@@ -88,14 +111,21 @@ pub fn submit(path: &Path, site: &str, key: &str) -> Result<()> {
 
 pub fn pending() -> Option<Request> {
     let st = state();
-    st.pending.as_ref().filter(|(_, at)| at.elapsed() < TTL).map(|(r, _)| r.clone())
+    st.pending
+        .as_ref()
+        .filter(|(_, at)| at.elapsed() < TTL)
+        .map(|(r, _)| r.clone())
 }
 
 fn take(id: &str) -> Result<Request> {
     let mut st = state();
     match &st.pending {
         Some((r, at)) if r.id == id && at.elapsed() < TTL => Ok(st.pending.take().unwrap().0),
-        _ => Err(user("invite_gone", "", "This request has expired or was replaced")),
+        _ => Err(user(
+            "invite_gone",
+            "",
+            "This request has expired or was replaced",
+        )),
     }
 }
 
@@ -123,7 +153,10 @@ pub fn link(path: &Path, origin: &str) -> Result<String> {
         .filter(|_| site.require_signature)
         .ok_or_else(|| user("share_unsigned", "", "Only sites with a key can be shared"))?;
     let key = B64URL.encode(B64.decode(key.trim())?);
-    Ok(format!("http://localhost:{}/add#site={origin}&key={key}", cfg.listen.port()))
+    Ok(format!(
+        "http://localhost:{}/add#site={origin}&key={key}",
+        cfg.listen.port()
+    ))
 }
 
 #[cfg(test)]
@@ -137,11 +170,17 @@ mod tests {
         let (secret, public) = crate::security::generate_keypair().unwrap();
         let url = |k: &str| B64URL.encode(B64.decode(k).unwrap());
         assert!(prepare(&path, "mesutkurt.net", &url(&public)).is_ok());
-        assert!(prepare(&path, "mesutkurt.net", &url(&secret)).is_err(), "private key");
+        assert!(
+            prepare(&path, "mesutkurt.net", &url(&secret)).is_err(),
+            "private key"
+        );
         assert!(prepare(&path, "mesutkurt.net", "").is_err(), "no key");
         assert!(prepare(&path, "*.com", &url(&public)).is_err(), "wildcard");
         sites::add(&path, "mesutkurt.net", &public, None).unwrap();
-        assert!(prepare(&path, "mesutkurt.net", &url(&public)).is_err(), "existing site");
+        assert!(
+            prepare(&path, "mesutkurt.net", &url(&public)).is_err(),
+            "existing site"
+        );
         let link = link(&path, "https://mesutkurt.net").unwrap();
         assert!(link.ends_with(&url(&public)) && !link.contains(&secret));
     }

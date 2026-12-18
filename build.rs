@@ -16,5 +16,9 @@ fn main() {
         out += &format!("    ({code:?}, include_str!({:?})),\n", p.to_str().unwrap());
     }
     out += "];\n";
-    fs::write(Path::new(&env::var("OUT_DIR").unwrap()).join("langs.rs"), out).unwrap();
+    fs::write(
+        Path::new(&env::var("OUT_DIR").unwrap()).join("langs.rs"),
+        out,
+    )
+    .unwrap();
 }

@@ -11,7 +11,10 @@ fn plist_path() -> Result<std::path::PathBuf> {
 
 #[cfg(target_os = "macos")]
 fn plist(exe: &str) -> String {
-    let exe = exe.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+    let exe = exe
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;");
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -69,7 +72,9 @@ pub fn set(on: bool) -> Result<()> {
     if on {
         let exe = std::env::current_exe()?;
         let value = format!("\"{}\" app", exe.display());
-        cmd.args(["add", KEY, "/v", "YaziVer", "/t", "REG_SZ", "/f", "/d", &value]);
+        cmd.args([
+            "add", KEY, "/v", "YaziVer", "/t", "REG_SZ", "/f", "/d", &value,
+        ]);
     } else {
         cmd.args(["delete", KEY, "/v", "YaziVer", "/f"]);
     }
