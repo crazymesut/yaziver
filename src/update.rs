@@ -949,7 +949,6 @@ mod tests {
             .to_string()
     }
 
-    #[cfg(unix)]
     /// Key pair for the tests (the real private key is never in the repository).
     fn test_signer() -> ed25519_dalek::SigningKey {
         ed25519_dalek::SigningKey::from_bytes(&[7u8; 32])
@@ -968,6 +967,7 @@ mod tests {
     }
 
     /// `SHA256SUMS.txt` and its signature, as the release workflow publishes them.
+    #[cfg(unix)]
     fn signed_sums(sums: String) -> Vec<(String, Vec<u8>)> {
         let sig = sign(sums.as_bytes(), &test_signer());
         vec![
@@ -1039,6 +1039,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     fn code(e: anyhow::Error) -> &'static str {
         e.downcast_ref::<crate::sites::UserError>()
             .map_or("other", |u| u.code)
