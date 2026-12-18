@@ -38,7 +38,7 @@ tokio-tungstenite = "0.29"
 
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 tao = "0.34"
-tray-icon = "0.21"
+tray-icon = "0.26"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Graphics_Printing", "Win32_Graphics_Gdi", "Win32_Security"] }
