@@ -156,7 +156,7 @@ The installed version is shown next to the title on every tab. The **Updates** t
 - **Check for updates automatically** (on by default, the `check_updates` setting): once a day YaziVer asks GitHub which version is the latest. Only the version number is fetched; nothing is downloaded or installed. The tray menu then shows **New version available**.
 - **Check now** asks right away.
 - The tray menu (macOS, Windows) has an **Updates (vX.Y.Z)** submenu with the installed version in its title, **Check now** and **Check automatically** (the same setting). When a newer version is found, **Check now** opens the **Updates** tab and the submenu shows the new version.
-- **Update to vX.Y.Z** appears when a newer version exists. YaziVer downloads the release package and `SHA256SUMS.txt` from the GitHub release, checks the package's SHA-256, unpacks it, checks that the new program runs and reports the expected version, then replaces itself. Running print jobs are finished first (up to 15 s), then YaziVer restarts and opens the **Updates** tab again. If any step fails, nothing is changed. The previous version is kept next to the new one until the next start, then deleted.
+- **Update to vX.Y.Z** appears when a newer version exists. YaziVer downloads the release package and `SHA256SUMS.txt` from the GitHub release, checks that `SHA256SUMS.txt` is signed with the YaziVer release key (Ed25519, the public key is built into the app), checks the package's SHA-256, unpacks it, checks that the new program runs and reports the expected version, then replaces itself. Running print jobs are finished first (up to 15 s), then YaziVer restarts and opens the **Updates** tab again. If any step fails, nothing is changed. The previous version is kept next to the new one until the next start, then deleted.
 
 What is replaced: the app bundle on macOS (`YaziVer.app`), the program files in the YaziVer folder on Windows (`config.toml` and other files you added stay), the `yaziver` binary on Linux x64. Sites, certificates and history are in the config folder and are not touched.
 
@@ -169,7 +169,7 @@ The **Update** button is not offered, and the release page is linked instead, wh
 
 On Linux, the new version keeps running in the same terminal and prints a new management page address. If you run YaziVer under systemd or another supervisor, update by replacing the binary and restarting the service instead: the supervisor would stop the restarted process.
 
-The checksum comes from the same GitHub release as the package, so it protects against broken or altered downloads, not against a compromised release. To check a release yourself (including its build provenance), see [CI](#ci).
+The signing key is kept on GitHub as a secret that only the release workflow can use, after the maintainer approves the release. So files that were changed or uploaded on the release page by other means are refused. It does not protect against a compromised maintainer account or build (see [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md)). Versions up to 0.4.0 do not check the signature yet. To check a release yourself (including its build provenance), see [CI](#ci).
 
 ## Connecting your website (Laravel)
 

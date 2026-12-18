@@ -126,6 +126,7 @@
     "e_update_permission": "YaziVer {} klasörüne yazamıyor. Güncellemeyi elle kurun ya da YaziVer'i yazma izni olan bir kullanıcıyla çalıştırın.",
     "e_update_download": "İndirme başarısız oldu. İnternet bağlantısını kontrol edip tekrar deneyin. ({})",
     "e_update_checksum": "İndirilen dosya ({}) sürümün sağlama toplamıyla eşleşmiyor. Hiçbir şey değiştirilmedi.",
+    "e_update_signature": "Güncelleme YaziVer sürüm anahtarıyla imzalı değil, bu yüzden kurulmadı. Hiçbir şey değiştirilmedi. (v{})",
     "e_update_invalid": "İndirilen paket geçerli bir YaziVer v{} değil. Hiçbir şey değiştirilmedi."
   },
   "add": {

@@ -126,6 +126,7 @@
     "e_update_permission": "YaziVer no puede escribir en {}. Instale la actualización manualmente o ejecute YaziVer con un usuario que tenga permiso.",
     "e_update_download": "La descarga falló. Compruebe la conexión a Internet e inténtelo de nuevo. ({})",
     "e_update_checksum": "El archivo descargado ({}) no coincide con la suma de comprobación de la versión. No se cambió nada.",
+    "e_update_signature": "La actualización no está firmada con la clave de publicación de YaziVer, así que no se instaló. No se cambió nada. (v{})",
     "e_update_invalid": "El paquete descargado no es un YaziVer v{} válido. No se cambió nada."
   },
   "add": {

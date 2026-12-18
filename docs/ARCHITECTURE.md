@@ -113,7 +113,9 @@ certificate is available; until then users see a Gatekeeper or SmartScreen warni
 checksums plus attestations are the way to verify a download.
 
 In-app updates (`update.rs`) depend on the release format. Installed copies download
-`SHA256SUMS.txt` and `YaziVer-macos.zip` / `YaziVer-windows-x64.zip` /
+`SHA256SUMS.txt`, its signature `SHA256SUMS.txt.sig` (base64 Ed25519 over the file's bytes,
+made by the release job with the `UPDATE_SIGNING_KEY` secret of the `release` environment)
+and `YaziVer-macos.zip` / `YaziVer-windows-x64.zip` /
 `YaziVer-linux-x64.tar.gz` from `releases/download/vX.Y.Z/`, and expect `YaziVer.app`,
 `YaziVer/yaziver-cli.exe` or `YaziVer/yaziver` inside, with `--version` printing exactly
 `yaziver X.Y.Z`. Renaming a package or changing its layout breaks updating from older

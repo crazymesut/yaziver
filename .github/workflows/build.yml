@@ -119,6 +119,9 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [macos, windows, linux]
     runs-on: ubuntu-latest
+    # The update signing key is a secret of this environment. It requires the maintainer's
+    # approval, so pushing a tag alone cannot get a release signed.
+    environment: release
     permissions:
       contents: write
       # Signed build provenance: `gh attestation verify <file> --repo crazymesut/yaziver`
@@ -131,6 +134,31 @@ jobs:
           merge-multiple: true
       - name: Checksums
         run: (cd dist && sha256sum YaziVer-* > SHA256SUMS.txt && cat SHA256SUMS.txt)
+      - name: Sign checksums for in-app updates
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          # Public half, the same as UPDATE_KEY in src/update.rs (a test keeps them equal).
+          UPDATE_PUBLIC_KEY: zqqCBXN52NsiBnZKLG275i8PSXvDfIeHM7+0bsug6fk=
+        run: |
+          if [ -z "$UPDATE_SIGNING_KEY" ]; then
+            echo "::error::UPDATE_SIGNING_KEY is not set in the release environment"
+            exit 1
+          fi
+          umask 077
+          key="$RUNNER_TEMP/update-signing-key.pem"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$UPDATE_SIGNING_KEY" > "$key"
+          # A wrong secret must stop the release, not break updates on users' machines.
+          actual=$(openssl pkey -in "$key" -pubout -outform DER | tail -c 32 | base64 -w0)
+          if [ "$actual" != "$UPDATE_PUBLIC_KEY" ]; then
+            echo "::error::UPDATE_SIGNING_KEY does not match the public key in the app"
+            exit 1
+          fi
+          openssl pkeyutl -sign -inkey "$key" -rawin -in dist/SHA256SUMS.txt | base64 -w0 > dist/SHA256SUMS.txt.sig
+          openssl pkey -in "$key" -pubout -out "$RUNNER_TEMP/update-public.pem"
+          base64 -d dist/SHA256SUMS.txt.sig > "$RUNNER_TEMP/sig.bin"
+          openssl pkeyutl -verify -pubin -inkey "$RUNNER_TEMP/update-public.pem" -rawin \
+            -in dist/SHA256SUMS.txt -sigfile "$RUNNER_TEMP/sig.bin"
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: dist/YaziVer-*

@@ -126,6 +126,7 @@
     "e_update_permission": "YaziVer kann nicht in {} schreiben. Installieren Sie das Update manuell oder starten Sie YaziVer mit einem Benutzer, der dort schreiben darf.",
     "e_update_download": "Der Download ist fehlgeschlagen. Prüfen Sie die Internetverbindung und versuchen Sie es erneut. ({})",
     "e_update_checksum": "Die heruntergeladene Datei ({}) passt nicht zur Prüfsumme des Releases. Es wurde nichts geändert.",
+    "e_update_signature": "Das Update ist nicht mit dem YaziVer-Release-Schlüssel signiert und wurde daher nicht installiert. Es wurde nichts geändert. (v{})",
     "e_update_invalid": "Das heruntergeladene Paket ist kein gültiges YaziVer v{}. Es wurde nichts geändert."
   },
   "add": {

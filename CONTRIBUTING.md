@@ -77,6 +77,10 @@ cargo llvm-cov --all-targets --summary-only
    (`YaziVer.version` and the header comment), run `cargo build` to update `Cargo.lock`.
 2. Move the **Unreleased** changelog entries under the new version.
 3. Run the hardware checklist in [docs/HARDWARE_TESTING.md](docs/HARDWARE_TESTING.md).
-4. Commit, tag `vX.Y.Z`, push the tag. `build.yml` builds, attests and publishes the release.
+4. Commit, tag `vX.Y.Z`, push the tag. `build.yml` builds the packages, then waits for your
+   approval of the `release` environment (Actions → the run → **Review deployments**). After
+   approval it signs `SHA256SUMS.txt` for in-app updates, attests and publishes the release.
+   The `release` environment must hold the `UPDATE_SIGNING_KEY` secret (the Ed25519 private
+   key in PEM form); keep an offline backup of it.
 5. Update `Casks/yaziver.rb`: `version` and `sha256` (from the release's `SHA256SUMS.txt`).
 6. Publish the npm package if the client changed: `npm publish`.

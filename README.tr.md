@@ -156,7 +156,7 @@ Kurulu sürüm, her sekmede başlığın yanında görünür. **Güncelleme** se
 - **Güncellemeleri otomatik kontrol et** (varsayılan olarak açık, `check_updates` ayarı): YaziVer günde bir kez GitHub'a en son sürümün hangisi olduğunu sorar. Yalnızca sürüm numarası alınır; hiçbir şey indirilmez veya kurulmaz. Ardından tepsi menüsünde **New version available** görünür.
 - **Şimdi kontrol et** hemen sorar.
 - Tepsi menüsünde (macOS, Windows) başlığında kurulu sürümün yazdığı bir **Güncellemeler (vX.Y.Z)** alt menüsü vardır: **Şimdi kontrol et** ve **Otomatik kontrol et** (aynı ayar). Yeni sürüm bulunursa **Şimdi kontrol et**, **Güncelleme** sekmesini açar ve alt menü yeni sürümü gösterir.
-- Daha yeni bir sürüm varsa **vX.Y.Z sürümüne güncelle** düğmesi görünür. YaziVer, GitHub sürümünden paketi ve `SHA256SUMS.txt` dosyasını indirir, paketin SHA-256 değerini doğrular, paketi açar, yeni programın çalıştığını ve beklenen sürümü bildirdiğini kontrol eder, sonra kendini değiştirir. Çalışan yazdırma işleri önce tamamlanır (en fazla 15 sn), ardından YaziVer yeniden başlar ve **Güncelleme** sekmesini tekrar açar. Herhangi bir adım başarısız olursa hiçbir şey değişmez. Önceki sürüm bir sonraki başlatmaya kadar yenisinin yanında kalır, sonra silinir.
+- Daha yeni bir sürüm varsa **vX.Y.Z sürümüne güncelle** düğmesi görünür. YaziVer, GitHub sürümünden paketi ve `SHA256SUMS.txt` dosyasını indirir, `SHA256SUMS.txt` dosyasının YaziVer sürüm anahtarıyla imzalı olduğunu doğrular (Ed25519, açık anahtar uygulamanın içindedir), paketin SHA-256 değerini doğrular, paketi açar, yeni programın çalıştığını ve beklenen sürümü bildirdiğini kontrol eder, sonra kendini değiştirir. Çalışan yazdırma işleri önce tamamlanır (en fazla 15 sn), ardından YaziVer yeniden başlar ve **Güncelleme** sekmesini tekrar açar. Herhangi bir adım başarısız olursa hiçbir şey değişmez. Önceki sürüm bir sonraki başlatmaya kadar yenisinin yanında kalır, sonra silinir.
 
 Neyin değiştirildiği: macOS'ta uygulama paketi (`YaziVer.app`), Windows'ta YaziVer klasöründeki program dosyaları (`config.toml` ve sizin eklediğiniz diğer dosyalar kalır), Linux x64'te `yaziver` dosyası. Siteler, sertifikalar ve geçmiş ayar klasöründe durur ve bunlara dokunulmaz.
 
@@ -169,7 +169,7 @@ Neyin değiştirildiği: macOS'ta uygulama paketi (`YaziVer.app`), Windows'ta Ya
 
 Linux'ta yeni sürüm aynı terminalde çalışmaya devam eder ve yeni bir yönetim sayfası adresi yazar. YaziVer'i systemd ya da başka bir süreç yöneticisi altında çalıştırıyorsanız, bunun yerine dosyayı değiştirip servisi yeniden başlatarak güncelleyin: süreç yöneticisi yeniden başlayan süreci durdurur.
 
-Sağlama toplamı paketle aynı GitHub sürümünden gelir; bozuk ya da değiştirilmiş indirmelere karşı korur, ele geçirilmiş bir sürüme karşı korumaz. Bir sürümü (derleme kaynağı kanıtıyla birlikte) kendiniz doğrulamak için [CI](#ci) bölümüne bakın.
+İmza anahtarı GitHub'da, yalnızca sürüm derlemesinin ve ancak bakımcı sürümü onayladıktan sonra kullanabildiği bir secret olarak durur. Bu yüzden sürüm sayfasında başka yollarla değiştirilmiş ya da yüklenmiş dosyalar reddedilir. Bakımcı hesabının ya da derlemenin ele geçirilmesine karşı korumaz (bkz. [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md)). 0.4.0 ve öncesi imzayı henüz kontrol etmez. Bir sürümü (derleme kaynağı kanıtıyla birlikte) kendiniz doğrulamak için [CI](#ci) bölümüne bakın.
 
 ## Web sitenizi bağlama (Laravel)
 
