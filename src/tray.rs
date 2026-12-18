@@ -81,12 +81,15 @@ pub fn run(path: PathBuf, custom_config: bool) -> Result<()> {
         match event {
             // On macOS the icon must be created after the event loop has started.
             Event::NewEvents(StartCause::Init) => {
-                let built = TrayIconBuilder::new()
+                let builder = TrayIconBuilder::new()
                     .with_menu(Box::new(menu.take().expect("runs once")))
-                    .with_tooltip("YaziVer")
-                    .with_icon(icon())
-                    .with_icon_as_template(true)
-                    .build();
+                    .with_tooltip("YaziVer");
+                // macOS draws the icon as a template, so it follows the menu bar's colour.
+                #[cfg(target_os = "macos")]
+                let builder = builder.with_icon_templated(icon());
+                #[cfg(not(target_os = "macos"))]
+                let builder = builder.with_icon(icon());
+                let built = builder.build();
                 match built {
                     Ok(t) => {
                         tracing::info!("tray icon ready");
