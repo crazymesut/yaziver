@@ -9,6 +9,7 @@ use std::os::windows::ffi::OsStrExt;
 use std::path::PathBuf;
 use std::process::Command;
 use std::ptr;
+use std::time::Duration;
 use windows_sys::Win32::Foundation::{GetLastError, HANDLE};
 use windows_sys::Win32::Graphics::Printing::{
     ClosePrinter, EndDocPrinter, EndPagePrinter, EnumPrintersW, GetDefaultPrinterW, OpenPrinterW,
@@ -159,6 +160,10 @@ pub fn print_raw(printer: &str, data: &[u8], copies: u32, title: &str) -> Result
     Ok(Some(job.to_string()))
 }
 
+/// SumatraPDF returns after it has rendered the job to the spooler; large documents on
+/// slow drivers can take minutes. This only stops a hung process.
+const SUMATRA_TIMEOUT: Duration = Duration::from_secs(300);
+
 fn find_sumatra(cfg: &PdfConfig) -> Option<PathBuf> {
     if let Some(p) = &cfg.sumatra_path {
         return p.exists().then(|| p.clone());
@@ -200,8 +205,9 @@ pub fn print_pdf(
         .suffix(".pdf")
         .tempfile()
         .context("could not create a temporary file")?;
-    file.write_all(pdf)?;
-    file.flush()?;
+    file.write_all(pdf)
+        .and_then(|_| file.flush())
+        .context("could not write the temporary PDF (is the disk full?)")?;
     // Close the file handle so SumatraPDF can read it; the path is deleted on drop.
     let path = file.into_temp_path();
 
@@ -218,17 +224,23 @@ pub fn print_pdf(
         .collect();
     settings.push(format!("{copies}x"));
 
-    let status = Command::new(&sumatra)
+    let mut command = Command::new(&sumatra);
+    command
         .arg("-print-to")
         .arg(printer)
         .arg("-print-settings")
         .arg(settings.join(","))
         .arg("-silent")
-        .arg(&*path)
-        .status()
-        .with_context(|| format!("{} could not be run", sumatra.display()))?;
-    if !status.success() {
-        bail!("SumatraPDF failed ({status})");
+        .arg(&*path);
+    let out = super::run_with_timeout(&mut command, None, SUMATRA_TIMEOUT).map_err(|e| {
+        if e.is::<super::TimedOut>() {
+            e
+        } else {
+            e.context(format!("{} could not be run", sumatra.display()))
+        }
+    })?;
+    if !out.status.success() {
+        bail!("SumatraPDF failed ({})", out.status);
     }
     Ok(None)
 }

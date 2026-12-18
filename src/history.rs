@@ -59,7 +59,8 @@ fn append(path: &Path, entry: &Entry) -> std::io::Result<()> {
             }
             kept.insert_str(0, &format!("{line}\n"));
         }
-        std::fs::write(path, kept)?;
+        // Atomic, so a crash while trimming cannot lose the whole history.
+        crate::config::write_atomic(path, &kept).map_err(std::io::Error::other)?;
     }
     let mut line = serde_json::to_string(entry)?;
     line.push('\n');
@@ -97,16 +98,29 @@ mod tests {
     #[test]
     fn records_newest_first_and_stays_small() {
         let dir = tempfile::tempdir().unwrap();
-        let cfg = Config { base_dir: dir.path().into(), ..Config::default() };
+        let cfg = Config {
+            base_dir: dir.path().into(),
+            ..Config::default()
+        };
         record(&cfg, "https://a.test", "label", None);
-        record(&cfg, "https://a.test", "label", Some(&ApiError::new("print_failed", "no paper")));
+        record(
+            &cfg,
+            "https://a.test",
+            "label",
+            Some(&ApiError::new("print_failed", "no paper")),
+        );
         let all = read(dir.path());
         assert_eq!(all.len(), 2);
         assert_eq!(all[0].code.as_deref(), Some("print_failed"));
         assert!(all[1].code.is_none());
         let long = "x".repeat(5000);
         for _ in 0..3000 {
-            record(&cfg, &long, &long, Some(&ApiError::new("print_failed", long.clone())));
+            record(
+                &cfg,
+                &long,
+                &long,
+                Some(&ApiError::new("print_failed", long.clone())),
+            );
         }
         assert!(std::fs::metadata(file(dir.path())).unwrap().len() < MAX_BYTES + 2048);
         clear(dir.path()).unwrap();

@@ -4,6 +4,10 @@
   "description": "JavaScript client for YaziVer: silent printing from the browser to local and network printers",
   "main": "assets/yaziver.js",
   "types": "assets/yaziver.d.ts",
+  "scripts": {
+    "test": "node --test tests/js/*.test.mjs",
+    "typecheck": "npx --yes -p typescript@5.9.3 tsc -p tests/js"
+  },
   "files": [
     "assets/yaziver.js",
     "assets/yaziver.d.ts"

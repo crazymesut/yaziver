@@ -1,5 +1,10 @@
 declare class YaziVer {
   constructor(opts?: YaziVer.ClientOptions);
+  /** The error class of every rejection from this client. */
+  static Error: {
+    new (code: string, message: string, outcomeUnknown?: boolean): YaziVer.YaziVerError;
+    readonly prototype: YaziVer.YaziVerError;
+  };
   static version: string;
   static downloadUrl: string;
   /** Checks whether YaziVer is running on this computer and accepts this site. Never throws. */
@@ -7,9 +12,14 @@ declare class YaziVer {
   /** A link that opens YaziVer with the "add site" form filled in. The user still has to confirm. */
   static addSiteLink(publicKey: string, opts?: { site?: string; port?: number }): string;
   readonly connected: boolean;
+  /** What the service said when the connection opened; null before connect(). */
+  readonly info: YaziVer.ConnectionInfo | null;
   connect(): Promise<YaziVer.ConnectionInfo>;
   disconnect(): void;
+  /** Listens for events from the service ("hello", "close", ...). */
   on(event: string, fn: (data: any) => void): this;
+  /** Removes a listener added with on(). */
+  off(event: string, fn: (data: any) => void): this;
   call(call: string, params?: object): Promise<any>;
   getInfo(): Promise<{ name: string; version: string; os: string; arch: string }>;
   listPrinters(): Promise<YaziVer.Printer[]>;
@@ -40,6 +50,11 @@ declare namespace YaziVer {
     bytes: number;
     copies: number;
     jobId?: string;
+    /**
+     * 'queued': the system print queue accepted the job. 'sent': every byte reached a network
+     * printer. Neither means the printer has finished printing.
+     */
+    status: 'queued' | 'sent';
   }
 
   export interface JobOptions {
@@ -49,8 +64,30 @@ declare namespace YaziVer {
 
   export interface ClientOptions {
     url?: string | string[];
-    signer?: (message: string) => Promise<string>;
+    /**
+     * Returns the base64 Ed25519 signature of `message`. `request.params` is the exact JSON
+     * that is sent, so a server can decide whether to sign it.
+     */
+    signer?: (message: string, request: SignRequest) => string | Promise<string>;
     timeout?: number;
+  }
+
+  export interface SignRequest {
+    call: string;
+    id: string;
+    timestamp: number;
+    params: string;
+  }
+
+  /** Use `e instanceof YaziVer.Error` to recognise it. */
+  export interface YaziVerError extends Error {
+    /** e.g. 'printer_not_found', 'timeout', 'disconnected', 'origin_rejected', 'bad_signature' */
+    code: string;
+    /**
+     * True when a print request may or may not have been carried out (timeout or dropped
+     * connection). Retrying could print twice.
+     */
+    outcomeUnknown: boolean;
   }
 
   export interface ConnectionInfo {

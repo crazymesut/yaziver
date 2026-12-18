@@ -5,7 +5,7 @@
 //! the menu, so websites cannot add themselves to the allowlist.
 
 use crate::config::Config;
-use crate::{history, invite, printers_cfg, printing, sites};
+use crate::{history, invite, printers_cfg, printing, sites, update};
 use anyhow::{anyhow, Result};
 use axum::extract::{Request, State};
 use axum::http::{header::HOST, StatusCode};
@@ -59,6 +59,10 @@ pub async fn start(path: PathBuf) -> Result<(String, String)> {
         .route("/api/invite/accept", post(invite_accept))
         .route("/api/invite/reject", post(invite_reject))
         .route("/api/history/clear", post(history_clear))
+        .route("/api/update", post(update_status))
+        .route("/api/update/check", post(update_check))
+        .route("/api/update/auto", post(update_auto))
+        .route("/api/update/install", post(update_install))
         .layer(middleware::from_fn_with_state(ui.clone(), token_guard));
     let app = Router::new()
         .route(
@@ -91,10 +95,16 @@ async fn host_guard(State(ui): State<Ui>, req: Request, next: Next) -> Response 
 
 async fn token_guard(State(ui): State<Ui>, req: Request, next: Next) -> Response {
     let given = req.headers().get("x-yaziver-token").map(|h| h.as_bytes());
-    if given != Some(ui.token.as_bytes()) {
+    if !given.is_some_and(|g| same_secret(g, ui.token.as_bytes())) {
         return StatusCode::UNAUTHORIZED.into_response();
     }
     next.run(req).await
+}
+
+/// Compares without stopping at the first difference, so response timing does not
+/// reveal how much of a guessed token was right.
+fn same_secret(a: &[u8], b: &[u8]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
 fn out(r: Result<Value>) -> Response {
@@ -122,8 +132,12 @@ struct Define {
 }
 async fn define(State(ui): State<Ui>, Json(b): Json<Define>) -> Response {
     let _g = ui.lock.lock().await;
-    out(sites::define(&ui.path, &b.address, b.printer.as_deref().filter(|p| !p.is_empty()))
-        .map(|d| json!({ "origins": d.origins, "public": d.public, "secret": d.secret })))
+    out(sites::define(
+        &ui.path,
+        &b.address,
+        b.printer.as_deref().filter(|p| !p.is_empty()),
+    )
+    .map(|d| json!({ "origins": d.origins, "public": d.public, "secret": d.secret })))
 }
 
 #[derive(Deserialize)]
@@ -135,7 +149,13 @@ struct Add {
 }
 async fn add(State(ui): State<Ui>, Json(b): Json<Add>) -> Response {
     let _g = ui.lock.lock().await;
-    out(sites::add(&ui.path, &b.address, &b.key, b.printer.as_deref().filter(|p| !p.is_empty())).map(|o| json!({ "origins": o })))
+    out(sites::add(
+        &ui.path,
+        &b.address,
+        &b.key,
+        b.printer.as_deref().filter(|p| !p.is_empty()),
+    )
+    .map(|o| json!({ "origins": o })))
 }
 
 #[derive(Deserialize)]
@@ -152,8 +172,14 @@ async fn edit(State(ui): State<Ui>, Json(b): Json<Edit>) -> Response {
     let _g = ui.lock.lock().await;
     let some = |v: &Option<String>| v.clone().filter(|s| !s.trim().is_empty());
     let (address, key, printer) = (some(&b.address), some(&b.key), some(&b.printer));
-    out(sites::edit(&ui.path, &b.origins, address.as_deref(), key.as_deref(), printer.as_deref())
-        .map(|_| json!({})))
+    out(sites::edit(
+        &ui.path,
+        &b.origins,
+        address.as_deref(),
+        key.as_deref(),
+        printer.as_deref(),
+    )
+    .map(|_| json!({})))
 }
 
 #[derive(Deserialize)]
@@ -174,7 +200,9 @@ async fn list(State(ui): State<Ui>) -> Response {
 async fn printers(State(ui): State<Ui>) -> Response {
     let r = async {
         let cfg = Config::load(&ui.path)?;
-        let p = printing::list(&cfg).await.map_err(printing_error::Wrapped)?;
+        let p = printing::list(&cfg)
+            .await
+            .map_err(printing_error::Wrapped)?;
         Ok(serde_json::to_value(p)?)
     };
     out(r.await)
@@ -225,7 +253,11 @@ async fn network_probe(Json(b): Json<Probe>) -> Response {
         let connect = tokio::net::TcpStream::connect(addr.clone());
         match tokio::time::timeout(std::time::Duration::from_secs(5), connect).await {
             Ok(Ok(_)) => Ok(json!({ "address": addr })),
-            _ => Err(sites::user("unreachable", &addr, format!("could not connect to {addr}"))),
+            _ => Err(sites::user(
+                "unreachable",
+                &addr,
+                format!("could not connect to {addr}"),
+            )),
         }
     };
     out(r.await)
@@ -283,6 +315,59 @@ async fn invite_reject(Json(b): Json<Reject>) -> Response {
     out(invite::reject(&b.id).map(|_| json!({})))
 }
 
+fn update_info(path: &std::path::Path) -> Result<Value> {
+    let cfg = Config::load(path)?;
+    let mut v = update::status(path);
+    v["autoCheck"] = json!(cfg.check_updates);
+    Ok(v)
+}
+
+async fn update_status(State(ui): State<Ui>) -> Response {
+    out(update_info(&ui.path))
+}
+
+/// Asks GitHub now. A failed check is not an error of this call: the page shows it.
+async fn update_check(State(ui): State<Ui>) -> Response {
+    let _ = tokio::task::spawn_blocking(update::check_now).await;
+    out(update_info(&ui.path))
+}
+
+#[derive(Deserialize)]
+struct On {
+    on: bool,
+}
+async fn update_auto(State(ui): State<Ui>, Json(b): Json<On>) -> Response {
+    let _g = ui.lock.lock().await;
+    out(crate::config::set_check_updates(&ui.path, b.on).and_then(|_| update_info(&ui.path)))
+}
+
+/// Downloads, checks and installs the newer version, answers, then restarts: running
+/// print jobs are finished first.
+async fn update_install(State(ui): State<Ui>) -> Response {
+    let path = ui.path.clone();
+    let installed = tokio::task::spawn_blocking(move || update::install(&path))
+        .await
+        .map_err(|e| anyhow!("{e}"))
+        .and_then(|r| r);
+    let exe = match installed {
+        Ok(exe) => exe,
+        Err(e) => return out(Err(e)),
+    };
+    tokio::spawn(async move {
+        // Give the answer time to reach the page.
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        let drained = crate::server::drain(crate::server::DRAIN_TIMEOUT).await;
+        if let Err(e) = update::restart(&exe) {
+            // The new files are in place; they will be used on the next start.
+            tracing::error!("{e:#}");
+            if drained {
+                crate::server::resume();
+            }
+        }
+    });
+    out(Ok(json!({ "restarting": true })))
+}
+
 #[derive(Deserialize)]
 struct Test {
     printer: String,
@@ -292,10 +377,14 @@ async fn test_print(State(ui): State<Ui>, Json(b): Json<Test>) -> Response {
         let cfg = Config::load(&ui.path)?;
         let text = "YaziVer test page";
         let result = if cfg.network_printers.iter().any(|p| p.name == b.printer) {
-            let job = serde_json::from_value(json!({ "printer": b.printer, "data": format!("{text}\r\n\r\n") }))?;
+            let job = serde_json::from_value(
+                json!({ "printer": b.printer, "data": format!("{text}\r\n\r\n") }),
+            )?;
             printing::print_raw(&cfg, job).await
         } else {
-            let job = serde_json::from_value(json!({ "printer": b.printer, "data": B64.encode(test_pdf(text)) }))?;
+            let job = serde_json::from_value(
+                json!({ "printer": b.printer, "data": B64.encode(test_pdf(text)) }),
+            )?;
             printing::print_pdf(&cfg, job).await
         };
         result.map_err(printing_error::Wrapped)?;
@@ -321,7 +410,13 @@ fn test_pdf(text: &str) -> Vec<u8> {
         pdf.extend(format!("{} 0 obj\n{o}\nendobj\n", i + 1).bytes());
     }
     let at = pdf.len();
-    pdf.extend(format!("{xref}trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{at}\n%%EOF\n", objects.len() + 1).bytes());
+    pdf.extend(
+        format!(
+            "{xref}trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{at}\n%%EOF\n",
+            objects.len() + 1
+        )
+        .bytes(),
+    );
     pdf
 }
 
@@ -337,4 +432,44 @@ mod printing_error {
     }
 
     impl std::error::Error for Wrapped {}
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn token_comparison() {
+        assert!(same_secret(b"abc", b"abc"));
+        assert!(!same_secret(b"abc", b"abd"));
+        assert!(!same_secret(b"abc", b"ab"));
+        assert!(!same_secret(b"", b"a"));
+    }
+
+    #[test]
+    fn test_page_is_a_wellformed_pdf() {
+        let pdf = test_pdf("YaziVer test page");
+        let text = String::from_utf8(pdf.clone()).unwrap();
+        assert!(text.starts_with("%PDF-1.4\n") && text.ends_with("%%EOF\n"));
+        // Every xref offset points at the start of its object.
+        let xref = text.find("xref\n").unwrap();
+        let start: usize = text
+            .rsplit("startxref\n")
+            .next()
+            .unwrap()
+            .lines()
+            .next()
+            .unwrap()
+            .parse()
+            .unwrap();
+        assert_eq!(start, xref);
+        for (i, line) in text[xref..].lines().skip(3).take(5).enumerate() {
+            let at: usize = line[..10].parse().unwrap();
+            assert!(
+                text[at..].starts_with(&format!("{} 0 obj", i + 1)),
+                "object {}",
+                i + 1
+            );
+        }
+    }
 }

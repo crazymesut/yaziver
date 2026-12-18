@@ -18,8 +18,99 @@ use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
+use std::process::{Command, Output, Stdio};
+use std::time::{Duration, Instant};
 
 pub const MAX_COPIES: u32 = 999;
+
+/// `status` of a job the operating system's print queue accepted. Whether paper came
+/// out is not known to YaziVer: the printer may still be offline, out of paper or jammed.
+pub const QUEUED: &str = "queued";
+/// `status` of a job whose bytes were all written to a network printer's socket.
+/// Again, not a confirmation that it printed.
+pub const SENT: &str = "sent";
+
+/// An external command (lp, lpstat, SumatraPDF) did not finish in time and was stopped.
+/// The job may or may not have reached the queue, so it must not be retried blindly.
+#[derive(Debug)]
+pub struct TimedOut(pub String);
+
+impl std::fmt::Display for TimedOut {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{} did not finish in time and was stopped; check the print queue before printing again",
+            self.0
+        )
+    }
+}
+
+impl std::error::Error for TimedOut {}
+
+/// Runs `cmd`, feeding it `input`, and kills it if it is still running after `limit`.
+/// A hung spooler would otherwise hold a worker thread and the request forever.
+pub(crate) fn run_with_timeout(
+    cmd: &mut Command,
+    input: Option<Vec<u8>>,
+    limit: Duration,
+) -> anyhow::Result<Output> {
+    use std::io::{Read, Write};
+    let name = cmd.get_program().to_string_lossy().into_owned();
+    cmd.stdin(if input.is_some() {
+        Stdio::piped()
+    } else {
+        Stdio::null()
+    })
+    .stdout(Stdio::piped())
+    .stderr(Stdio::piped());
+    let mut child = cmd.spawn()?;
+    let writer = child
+        .stdin
+        .take()
+        .zip(input)
+        .map(|(mut stdin, data)| std::thread::spawn(move || stdin.write_all(&data)));
+    fn drain(r: Option<impl Read + Send + 'static>) -> Option<std::thread::JoinHandle<Vec<u8>>> {
+        r.map(|mut r| {
+            std::thread::spawn(move || {
+                let mut v = Vec::new();
+                let _ = r.read_to_end(&mut v);
+                v
+            })
+        })
+    }
+    let (stdout, stderr) = (drain(child.stdout.take()), drain(child.stderr.take()));
+    let deadline = Instant::now() + limit;
+    let mut pause = Duration::from_millis(1);
+    let status = loop {
+        if let Some(s) = child.try_wait()? {
+            break s;
+        }
+        if Instant::now() >= deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(TimedOut(name).into());
+        }
+        std::thread::sleep(pause);
+        pause = (pause * 2).min(Duration::from_millis(50));
+    };
+    let join = |t: Option<std::thread::JoinHandle<Vec<u8>>>| {
+        t.and_then(|t| t.join().ok()).unwrap_or_default()
+    };
+    let out = Output {
+        status,
+        stdout: join(stdout),
+        stderr: join(stderr),
+    };
+    let written = writer.map(|t| t.join());
+    if out.status.success() {
+        match written {
+            Some(Ok(Err(e))) => return Err(anyhow::anyhow!("could not write data to {name}: {e}")),
+            Some(Err(_)) => return Err(anyhow::anyhow!("data writer thread panicked")),
+            _ => {}
+        }
+    }
+    Ok(out)
+}
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -81,6 +172,8 @@ pub struct JobResult {
     pub copies: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub job_id: Option<String>,
+    /// [`QUEUED`] or [`SENT`]: how far the job got. Neither means it has printed.
+    pub status: &'static str,
 }
 
 fn one() -> u32 {
@@ -111,12 +204,34 @@ where
     tokio::task::spawn_blocking(f)
         .await
         .map_err(|e| ApiError::new("internal", e.to_string()))?
-        .map_err(|e| ApiError::new("print_failed", format!("{e:#}")))
+        .map_err(|e| {
+            let code = if e.downcast_ref::<TimedOut>().is_some() {
+                "print_timeout"
+            } else {
+                "print_failed"
+            };
+            ApiError::new(code, format!("{e:#}"))
+        })
 }
 
 pub async fn list(cfg: &Config) -> Result<Vec<PrinterInfo>, ApiError> {
-    let (names, default) =
-        blocking(|| Ok((system::list_printers()?, system::default_printer()?))).await?;
+    // The default printer is a nicety; failing to read it must not hide the list.
+    let system = blocking(|| {
+        Ok((
+            system::list_printers()?,
+            system::default_printer().ok().flatten(),
+        ))
+    })
+    .await;
+    let (names, default) = match system {
+        Ok(found) => found,
+        // CUPS stopped or the spooler failing must not hide the network printers.
+        Err(e) if !cfg.network_printers.is_empty() => {
+            tracing::warn!("could not list system printers: {}", e.message);
+            (Vec::new(), None)
+        }
+        Err(e) => return Err(e),
+    };
     let mut out: Vec<PrinterInfo> = names
         .into_iter()
         .map(|name| PrinterInfo {
@@ -151,10 +266,7 @@ async fn resolve(cfg: &Config, printer: &str) -> Result<Target, ApiError> {
             ));
         }
         if !valid_tcp_address(addr) {
-            return Err(ApiError::new(
-                "bad_params",
-                "expected tcp://host:port",
-            ));
+            return Err(ApiError::new("bad_params", "expected tcp://host:port"));
         }
         return Ok(Target::Network(addr.to_string()));
     }
@@ -205,7 +317,9 @@ pub fn decode_raw(job: &RawJob) -> Result<Vec<u8>, ApiError> {
                     .ok_or_else(|| bad(format!("Unknown charset: {label}")))?;
                 let (bytes, _, had_errors) = enc.encode(&job.data);
                 if had_errors {
-                    return Err(bad(format!("The text contains characters that cannot be encoded in {label}")));
+                    return Err(bad(format!(
+                        "The text contains characters that cannot be encoded in {label}"
+                    )));
                 }
                 Ok(bytes.into_owned())
             }
@@ -229,24 +343,28 @@ pub async fn print_raw(cfg: &Config, job: RawJob) -> Result<JobResult, ApiError>
     let title = job_title(&job.job_name);
     let bytes = data.len();
     let copies = job.copies;
-    let job_id = match resolve(cfg, &job.printer).await? {
+    let (job_id, status) = match resolve(cfg, &job.printer).await? {
         Target::Network(addr) => {
             network::send(&addr, &data, copies).await?;
-            None
+            (None, SENT)
         }
-        Target::System(name) => {
-            blocking(move || system::print_raw(&name, &data, copies, &title)).await?
-        }
+        Target::System(name) => (
+            blocking(move || system::print_raw(&name, &data, copies, &title)).await?,
+            QUEUED,
+        ),
     };
     Ok(JobResult {
         printer: job.printer,
         bytes,
         copies,
         job_id,
+        status,
     })
 }
 
-fn pdf_options(options: &BTreeMap<String, Value>) -> Result<Vec<(String, String)>, ApiError> {
+pub(crate) fn pdf_options(
+    options: &BTreeMap<String, Value>,
+) -> Result<Vec<(String, String)>, ApiError> {
     let mut out = Vec::new();
     for (k, v) in options {
         if k.is_empty()
@@ -303,22 +421,24 @@ pub async fn print_pdf(cfg: &Config, job: PdfJob) -> Result<JobResult, ApiError>
     let bytes = pdf.len();
     let copies = job.copies;
     let pdf_cfg = cfg.pdf.clone();
-    let job_id = match resolve(cfg, &job.printer).await? {
+    let (job_id, status) = match resolve(cfg, &job.printer).await? {
         // For network printers that accept PDF directly (most office printers do)
         Target::Network(addr) => {
             network::send(&addr, &pdf, copies).await?;
-            None
+            (None, SENT)
         }
-        Target::System(name) => {
+        Target::System(name) => (
             blocking(move || system::print_pdf(&name, &pdf, copies, &title, &options, &pdf_cfg))
-                .await?
-        }
+                .await?,
+            QUEUED,
+        ),
     };
     Ok(JobResult {
         printer: job.printer,
         bytes,
         copies,
         job_id,
+        status,
     })
 }
 
@@ -381,5 +501,283 @@ mod tests {
         assert_eq!(pdf_options(&m).unwrap().len(), 2);
         m.insert("x".to_string(), Value::String("A4 sides=two".into()));
         assert!(pdf_options(&m).is_err());
+    }
+
+    fn opts(json: &str) -> Result<Vec<(String, String)>, ApiError> {
+        pdf_options(&serde_json::from_str(json).unwrap())
+    }
+
+    #[test]
+    fn pdf_options_cannot_smuggle_arguments() {
+        assert_eq!(
+            opts(r#"{"media":"A4","copies":2,"fit-to-page":true,"x.y_z":"1"}"#).unwrap(),
+            [
+                ("copies".into(), "2".into()),
+                ("fit-to-page".into(), "true".into()),
+                ("media".into(), "A4".into()),
+                ("x.y_z".into(), "1".into()),
+            ]
+        );
+        for bad in [
+            r#"{"":"x"}"#,
+            r#"{"a b":"x"}"#,
+            r#"{"a=b":"x"}"#,
+            r#"{"ş":"x"}"#,
+            r#"{"media":""}"#,
+            r#"{"media":"A4,paper=letter"}"#,
+            r#"{"media":"A4\n-o raw"}"#,
+            r#"{"media":"A4\u0000"}"#,
+            r#"{"media":null}"#,
+            r#"{"media":["A4"]}"#,
+            r#"{"media":{"a":1}}"#,
+        ] {
+            assert_eq!(opts(bad).unwrap_err().code, "bad_params", "{bad}");
+        }
+    }
+
+    #[test]
+    fn decoding_edge_cases() {
+        let d = |data: &str, enc, cs: Option<&str>| decode_raw(&job(data, enc, cs));
+        // UTF-8 passes through unchanged without a charset (ZPL ^CI28 expects UTF-8).
+        assert_eq!(
+            d("Çiğdem İş", DataEncoding::Plain, None).unwrap(),
+            "Çiğdem İş".as_bytes()
+        );
+        assert_eq!(
+            d("ü", DataEncoding::Plain, Some(" ")).unwrap(),
+            "ü".as_bytes()
+        );
+        // Turkish code pages used by receipt printers.
+        assert_eq!(
+            d("ğüşıöçĞÜŞİÖÇ", DataEncoding::Plain, Some("iso-8859-9"))
+                .unwrap()
+                .len(),
+            12
+        );
+        assert_eq!(
+            d("Ş", DataEncoding::Plain, Some("ibm866"))
+                .unwrap_err()
+                .code,
+            "bad_data"
+        );
+        assert_eq!(
+            d("x", DataEncoding::Plain, Some("klingon"))
+                .unwrap_err()
+                .code,
+            "bad_data"
+        );
+        assert_eq!(
+            d("x", DataEncoding::Plain, Some("utf-16le")).unwrap(),
+            b"x",
+            "encoding_rs encodes UTF-16 labels as UTF-8"
+        );
+        // Hex: upper/lower case, whitespace and newlines.
+        assert_eq!(
+            d("1B 40\n0A\t0d", DataEncoding::Hex, None).unwrap(),
+            [0x1b, 0x40, 0x0a, 0x0d]
+        );
+        assert_eq!(
+            d("1b4", DataEncoding::Hex, None).unwrap_err().code,
+            "bad_data"
+        );
+        assert_eq!(
+            d("zz", DataEncoding::Hex, None).unwrap_err().code,
+            "bad_data"
+        );
+        // Base64: surrounding whitespace is fine, broken input is not.
+        assert_eq!(
+            d(" G0A=\n", DataEncoding::Base64, None).unwrap(),
+            [0x1b, 0x40]
+        );
+        assert_eq!(
+            d("G0A", DataEncoding::Base64, None).unwrap_err().code,
+            "bad_data"
+        );
+        assert_eq!(
+            d("%%%%", DataEncoding::Base64, None).unwrap_err().code,
+            "bad_data"
+        );
+        assert!(d("", DataEncoding::Base64, None).unwrap().is_empty());
+    }
+
+    #[test]
+    fn job_titles_are_cleaned() {
+        assert_eq!(job_title(&None), "YaziVer");
+        assert_eq!(job_title(&Some("   ".into())), "YaziVer");
+        assert_eq!(job_title(&Some("a\nb\u{7}c".into())), "abc");
+        assert_eq!(job_title(&Some("ş".repeat(500))).chars().count(), 120);
+    }
+
+    fn test_cfg(network: &[(&str, &str)]) -> Config {
+        Config {
+            network_printers: network
+                .iter()
+                .map(|(n, a)| crate::config::NetworkPrinter {
+                    name: n.to_string(),
+                    address: a.to_string(),
+                })
+                .collect(),
+            ..Config::default()
+        }
+    }
+
+    async fn fake_printer() -> (String, tokio::task::JoinHandle<Vec<u8>>) {
+        use tokio::io::AsyncReadExt;
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = l.local_addr().unwrap().to_string();
+        let task = tokio::spawn(async move {
+            let (mut s, _) = l.accept().await.unwrap();
+            let mut got = Vec::new();
+            s.read_to_end(&mut got).await.unwrap();
+            got
+        });
+        (addr, task)
+    }
+
+    fn raw(printer: &str, json: serde_json::Value) -> RawJob {
+        let mut v = json;
+        v["printer"] = printer.into();
+        serde_json::from_value(v).unwrap()
+    }
+
+    #[tokio::test]
+    async fn raw_and_pdf_jobs_to_a_network_printer() {
+        let (addr, printer) = fake_printer().await;
+        let cfg = test_cfg(&[("Depo", &addr)]);
+        let r = print_raw(
+            &cfg,
+            raw("Depo", serde_json::json!({"data": "^XA^XZ", "copies": 2})),
+        )
+        .await
+        .unwrap();
+        assert_eq!((r.bytes, r.copies, r.status, r.job_id), (6, 2, SENT, None));
+        assert_eq!(printer.await.unwrap(), b"^XA^XZ^XA^XZ");
+
+        let (addr, printer) = fake_printer().await;
+        let cfg = test_cfg(&[("Ofis", &addr)]);
+        let pdf = b"%PDF-1.4\n%%EOF\n";
+        let job: PdfJob = serde_json::from_value(serde_json::json!({
+            "printer": "Ofis",
+            "data": format!("data:application/pdf;base64,{}", B64.encode(pdf)),
+        }))
+        .unwrap();
+        let r = print_pdf(&cfg, job).await.unwrap();
+        assert_eq!((r.bytes, r.status), (pdf.len(), SENT));
+        assert_eq!(printer.await.unwrap(), pdf);
+    }
+
+    #[tokio::test]
+    async fn invalid_jobs_are_rejected_before_anything_is_sent() {
+        let cfg = test_cfg(&[("Depo", "127.0.0.1:9")]);
+        let code = |r: Result<JobResult, ApiError>| r.unwrap_err().code;
+        for copies in [0, MAX_COPIES + 1, u32::MAX] {
+            let job = raw("Depo", serde_json::json!({"data": "x", "copies": copies}));
+            assert_eq!(code(print_raw(&cfg, job).await), "bad_params");
+        }
+        let empty = raw("Depo", serde_json::json!({"data": ""}));
+        assert_eq!(code(print_raw(&cfg, empty).await), "bad_data");
+        let pdf = |data: &str| -> PdfJob {
+            serde_json::from_value(serde_json::json!({"printer": "Depo", "data": data})).unwrap()
+        };
+        assert_eq!(code(print_pdf(&cfg, pdf("not base64!")).await), "bad_data");
+        assert_eq!(code(print_pdf(&cfg, pdf("")).await), "bad_data");
+        assert_eq!(
+            code(print_pdf(&cfg, pdf(&B64.encode("<html>"))).await),
+            "bad_data"
+        );
+        assert_eq!(
+            code(print_pdf(&cfg, pdf(&B64.encode("%PD"))).await),
+            "bad_data"
+        );
+        // Unknown fields are refused instead of being silently ignored.
+        assert!(
+            serde_json::from_str::<RawJob>(r#"{"printer":"a","data":"b","copise":2}"#).is_err()
+        );
+        assert!(
+            serde_json::from_str::<PdfJob>(r#"{"printer":"a","data":"b","option":{}}"#).is_err()
+        );
+        assert!(
+            serde_json::from_str::<RawJob>(r#"{"printer":"a","data":"b","encoding":"utf8"}"#)
+                .is_err()
+        );
+        assert!(
+            serde_json::from_str::<RawJob>(r#"{"printer":"a","data":"b","copies":-1}"#).is_err()
+        );
+    }
+
+    #[tokio::test]
+    async fn direct_tcp_addresses_need_permission() {
+        let (addr, printer) = fake_printer().await;
+        let mut cfg = test_cfg(&[]);
+        let job = || raw(&format!("tcp://{addr}"), serde_json::json!({"data": "x"}));
+        assert_eq!(
+            print_raw(&cfg, job()).await.unwrap_err().code,
+            "direct_network_disabled"
+        );
+        cfg.allow_direct_network = true;
+        for bad in [
+            "tcp://",
+            "tcp://host",
+            "tcp://:9100",
+            "tcp://a@b:1",
+            "tcp://a/b:1",
+        ] {
+            let r = print_raw(&cfg, raw(bad, serde_json::json!({"data": "x"}))).await;
+            assert_eq!(r.unwrap_err().code, "bad_params", "{bad}");
+        }
+        assert_eq!(print_raw(&cfg, job()).await.unwrap().status, SENT);
+        assert_eq!(printer.await.unwrap(), b"x");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn commands_are_stopped_after_the_time_limit() {
+        let start = Instant::now();
+        let e = run_with_timeout(
+            Command::new("sleep").arg("10"),
+            None,
+            Duration::from_millis(200),
+        )
+        .unwrap_err();
+        assert!(e.is::<TimedOut>(), "{e:#}");
+        assert!(format!("{e}").contains("check the print queue"));
+        assert!(start.elapsed() < Duration::from_secs(5));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn command_output_input_and_failures() {
+        let out = run_with_timeout(
+            &mut Command::new("cat"),
+            Some(b"\x00\xffdata".to_vec()),
+            Duration::from_secs(10),
+        )
+        .unwrap();
+        assert!(out.status.success());
+        assert_eq!(out.stdout, b"\x00\xffdata");
+        let out = run_with_timeout(
+            Command::new("sh").args(["-c", "echo oops >&2; exit 3"]),
+            None,
+            Duration::from_secs(10),
+        )
+        .unwrap();
+        assert_eq!(out.status.code(), Some(3));
+        assert_eq!(out.stderr, b"oops\n");
+        // A large payload to a program that exits without reading it.
+        let out = run_with_timeout(
+            Command::new("sh").args(["-c", "exit 0"]),
+            Some(vec![0u8; 8 * 1024 * 1024]),
+            Duration::from_secs(10),
+        );
+        assert!(
+            out.is_err(),
+            "unread data is reported, not silently dropped"
+        );
+        assert!(run_with_timeout(
+            &mut Command::new("/nonexistent/yaziver-test"),
+            None,
+            Duration::from_secs(1)
+        )
+        .is_err());
     }
 }

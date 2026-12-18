@@ -18,6 +18,8 @@ export interface JobResult {
   bytes: number;
   copies: number;
   jobId?: string;
+  /** 'queued': accepted by the system print queue; 'sent': delivered to a network printer. */
+  status: 'queued' | 'sent';
 }
 
 interface JobOptions {
@@ -34,7 +36,7 @@ interface YaziVerClient {
 }
 
 declare const YaziVer: new (opts?: {
-  signer?: (message: string) => Promise<string>;
+  signer?: (message: string, request: { call: string; id: string; timestamp: number; params: string }) => string | Promise<string>;
   url?: string | string[];
   timeout?: number;
 }) => YaziVerClient;

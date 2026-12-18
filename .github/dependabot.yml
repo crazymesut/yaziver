@@ -1,0 +1,16 @@
+# Weekly update proposals as pull requests (CI runs on each). Nothing is merged automatically.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # Patch releases together in one PR; minor and major updates one by one.
+      patch:
+        update-types: [patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

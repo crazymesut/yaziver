@@ -1,10 +1,17 @@
 //! Linux and macOS: CUPS command line tools (lpstat, lp).
 //! Commands are run with an argument list, without a shell.
 
+use super::run_with_timeout;
 use crate::config::PdfConfig;
-use anyhow::{anyhow, bail, Context, Result};
+use anyhow::{bail, Context, Result};
 use std::io::Write;
-use std::process::{Command, Stdio};
+use std::process::{Command, Output};
+use std::time::Duration;
+
+/// lpstat answers in milliseconds; this only catches a hung CUPS.
+const QUERY_TIMEOUT: Duration = Duration::from_secs(30);
+/// lp returns once CUPS has the job (not when it has printed).
+const SUBMIT_TIMEOUT: Duration = Duration::from_secs(120);
 
 fn cmd(program: &str) -> Command {
     let mut c = Command::new(program);
@@ -17,11 +24,26 @@ fn lossy(b: &[u8]) -> String {
     String::from_utf8_lossy(b).trim().to_string()
 }
 
+/// Runs a CUPS tool. A timeout is reported as such, anything else with a hint.
+fn run(c: &mut Command, input: Option<Vec<u8>>, limit: Duration) -> Result<Output> {
+    let name = c.get_program().to_string_lossy().into_owned();
+    run_with_timeout(c, input, limit).map_err(|e| {
+        if e.is::<super::TimedOut>() {
+            e
+        } else {
+            e.context(format!(
+                "{name} could not be run (is CUPS installed and running?)"
+            ))
+        }
+    })
+}
+
+fn lpstat(arg: &str) -> Result<Output> {
+    run(cmd("lpstat").arg(arg), None, QUERY_TIMEOUT)
+}
+
 pub fn list_printers() -> Result<Vec<String>> {
-    let out = cmd("lpstat")
-        .arg("-e")
-        .output()
-        .context("lpstat could not be run (is CUPS installed?)")?;
+    let out = lpstat("-e")?;
     if !out.status.success() {
         let err = lossy(&out.stderr);
         if err.contains("No destinations") {
@@ -38,10 +60,7 @@ pub fn list_printers() -> Result<Vec<String>> {
 }
 
 pub fn default_printer() -> Result<Option<String>> {
-    let out = cmd("lpstat")
-        .arg("-d")
-        .output()
-        .context("lpstat could not be run (is CUPS installed?)")?;
+    let out = lpstat("-d")?;
     let text = String::from_utf8_lossy(&out.stdout);
     Ok(text.lines().find_map(|l| {
         l.strip_prefix("system default destination:")
@@ -62,22 +81,11 @@ pub fn print_raw(printer: &str, data: &[u8], copies: u32, title: &str) -> Result
         title,
         "-o",
         "raw",
-    ])
-    .stdin(Stdio::piped())
-    .stdout(Stdio::piped())
-    .stderr(Stdio::piped());
-    let mut child = c.spawn().context("lp could not be run (is CUPS installed?)")?;
-    let mut stdin = child.stdin.take().expect("stdin piped");
-    let payload = data.to_vec();
-    let writer = std::thread::spawn(move || stdin.write_all(&payload));
-    let out = child.wait_with_output().context("error while waiting for lp")?;
-    let write_result = writer
-        .join()
-        .map_err(|_| anyhow!("data writer thread panicked"))?;
+    ]);
+    let out = run(&mut c, Some(data.to_vec()), SUBMIT_TIMEOUT)?;
     if !out.status.success() {
         bail!("lp failed: {}", lossy(&out.stderr));
     }
-    write_result.context("could not write data to lp")?;
     Ok(parse_job_id(&String::from_utf8_lossy(&out.stdout)))
 }
 
@@ -94,8 +102,9 @@ pub fn print_pdf(
         .suffix(".pdf")
         .tempfile()
         .context("could not create a temporary file")?;
-    file.write_all(pdf)?;
-    file.flush()?;
+    file.write_all(pdf)
+        .and_then(|_| file.flush())
+        .context("could not write the temporary PDF (is the disk full?)")?;
 
     let mut c = cmd("lp");
     c.args(["-d", printer, "-n", &copies.to_string(), "-t", title]);
@@ -103,7 +112,7 @@ pub fn print_pdf(
         c.arg("-o").arg(format!("{k}={v}"));
     }
     c.arg(file.path());
-    let out = c.output().context("lp could not be run (is CUPS installed?)")?;
+    let out = run(&mut c, None, SUBMIT_TIMEOUT)?;
     if !out.status.success() {
         bail!("lp failed: {}", lossy(&out.stderr));
     }

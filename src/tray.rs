@@ -38,20 +38,15 @@ pub fn run(path: PathBuf, custom_config: bool) -> Result<()> {
     let (base, token) = rt.block_on(ui::start(path.clone()))?;
     let page = format!("{base}#{token}:sites");
     invite::set_opener(move || open_browser(&page));
+    if update::restarted() {
+        // Show the user that the update they started has finished.
+        open_browser(&format!("{base}#{token}:update"));
+    }
     let cfg = Config::load(&path)?;
     let proxy = event_loop.create_proxy();
     let update_proxy = event_loop.create_proxy();
-    let update_path = path.clone();
-    std::thread::spawn(move || loop {
-        // Re-read the config each time, so turning the check off needs no restart.
-        if Config::load(&update_path).is_ok_and(|c| c.check_updates) {
-            if let Some(v) = update::newer_version() {
-                if update_proxy.send_event(UserEvent::UpdateAvailable(v)).is_err() {
-                    return;
-                }
-            }
-        }
-        std::thread::sleep(std::time::Duration::from_secs(24 * 3600));
+    update::spawn_periodic(path.clone(), move |v| {
+        let _ = update_proxy.send_event(UserEvent::UpdateAvailable(v));
     });
     rt.spawn(async move {
         if let Err(e) = server::run(cfg, path).await {
@@ -104,7 +99,11 @@ pub fn run(path: PathBuf, custom_config: bool) -> Result<()> {
                 }
             }
             Event::UserEvent(UserEvent::ServerStopped(e)) => {
-                status.set_text(format!("○ {}", text.get("not_running").replace("{}", &e.chars().take(90).collect::<String>())));
+                status.set_text(format!(
+                    "○ {}",
+                    text.get("not_running")
+                        .replace("{}", &e.chars().take(90).collect::<String>())
+                ));
             }
             Event::UserEvent(UserEvent::UpdateAvailable(v)) => {
                 update_item.set_text(text.get("update").replace("{}", &v));
@@ -115,7 +114,7 @@ pub fn run(path: PathBuf, custom_config: bool) -> Result<()> {
             Event::UserEvent(UserEvent::Menu(e)) => {
                 let open = |tab: &str| open_browser(&format!("{base}#{token}:{tab}"));
                 if e.id == update_item.id() {
-                    open_browser(update::PAGE);
+                    open("update");
                 } else if e.id == sites.id() {
                     open("sites");
                 } else if e.id == auto.id() {
@@ -125,6 +124,8 @@ pub fn run(path: PathBuf, custom_config: bool) -> Result<()> {
                     auto.set_checked(autostart::is_enabled());
                 } else if e.id == quit.id() {
                     tray.take();
+                    // Let a label or receipt that is being sent finish first.
+                    let _ = rt.block_on(server::drain(server::DRAIN_TIMEOUT));
                     *flow = ControlFlow::Exit;
                 }
             }

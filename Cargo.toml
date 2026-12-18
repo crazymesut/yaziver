@@ -31,6 +31,11 @@ toml_edit = "0.22"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
+[dev-dependencies]
+# WebSocket client for the integration tests. Already in the tree through axum's "ws"
+# feature (same version and features), so it adds no new crates; never in the binary.
+tokio-tungstenite = "0.29"
+
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 tao = "0.34"
 tray-icon = "0.21"

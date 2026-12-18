@@ -1,4 +1,4 @@
-/*! YaziVer JS istemcisi v0.3.0 — MIT
+/*! YaziVer JavaScript client v0.3.0 — MIT
  *
  * Usage:
  *   const pb = new YaziVer({ signer: async (msg) => (await fetch(...)).signature });
@@ -17,11 +17,19 @@
   ];
 
   class YaziVerError extends Error {
-    constructor(code, message) {
+    constructor(code, message, outcomeUnknown) {
       super(message);
       this.name = 'YaziVerError';
       this.code = code;
+      // True when a print request may or may not have been carried out (the answer was
+      // lost to a timeout or a dropped connection). Retrying could print twice: check the
+      // printer, or ask the user, before sending it again.
+      this.outcomeUnknown = !!outcomeUnknown;
     }
+  }
+
+  function isPrint(call) {
+    return String(call).indexOf('print.') === 0;
   }
 
   function toBytes(data) {
@@ -54,7 +62,9 @@
     /**
      * @param {object} [opts]
      * @param {string|string[]} [opts.url]  A single URL, or URLs to try in order
-     * @param {(message: string) => Promise<string>} [opts.signer]  Function that returns the signature (base64)
+     * @param {(message: string, request: {call: string, id: string, timestamp: number, params: string}) => (string|Promise<string>)} [opts.signer]
+     *        Returns the signature (base64) of `message`. `request.params` is the exact JSON text
+     *        that is sent, so a server can check what it signs (see examples/laravel).
      * @param {number} [opts.timeout]  Request timeout (ms), default 60000
      */
     constructor(opts) {
@@ -72,6 +82,13 @@
 
     on(event, fn) {
       (this._listeners[event] = this._listeners[event] || []).push(fn);
+      return this;
+    }
+
+    /** Removes a listener added with on(). */
+    off(event, fn) {
+      var list = this._listeners[event];
+      if (list) this._listeners[event] = list.filter(function (f) { return f !== fn; });
       return this;
     }
 
@@ -123,7 +140,7 @@
         var timer = setTimeout(function () {
           if (!settled) {
             settled = true;
-            try { ws.close(); } catch (e) { /* yoksay */ }
+            try { ws.close(); } catch (e) { /* ignore */ }
             reject(new YaziVerError('connect_timeout', url + ' did not respond'));
           }
         }, 5000);
@@ -163,7 +180,7 @@
             self.ws = null;
             self._pending.forEach(function (p) {
               clearTimeout(p.timer);
-              p.reject(new YaziVerError('disconnected', 'Connection closed'));
+              p.reject(new YaziVerError('disconnected', 'Connection closed', isPrint(p.call)));
             });
             self._pending.clear();
             self._emit('close', { code: e.code, reason: e.reason });
@@ -192,19 +209,33 @@
         }
         var timestamp = Date.now();
         var toSign = [call, id, timestamp, await sha256Hex(paramsJson)].join('\n');
-        var signature = await this.signer(toSign);
+        var signature = await this.signer(toSign, { call: call, id: id, timestamp: timestamp, params: paramsJson });
+        if (typeof signature !== 'string' || !signature) {
+          throw new YaziVerError('signer_failed', 'The signer did not return a signature');
+        }
         text += ',"timestamp":' + timestamp + ',"signature":' + JSON.stringify(signature);
       }
       text += '}';
 
+      // The connection may have closed while the signer was waiting for the server.
+      var ws = this.ws;
+      if (!ws || ws.readyState !== 1) {
+        throw new YaziVerError('disconnected', 'Connection closed before the request was sent');
+      }
       var self = this;
       return new Promise(function (resolve, reject) {
         var timer = setTimeout(function () {
           self._pending.delete(id);
-          reject(new YaziVerError('timeout', call + ' timed out'));
+          reject(new YaziVerError('timeout', call + ' timed out', isPrint(call)));
         }, self.timeout);
-        self._pending.set(id, { resolve: resolve, reject: reject, timer: timer });
-        self.ws.send(text);
+        self._pending.set(id, { resolve: resolve, reject: reject, timer: timer, call: call });
+        try {
+          ws.send(text);
+        } catch (e) {
+          clearTimeout(timer);
+          self._pending.delete(id);
+          reject(new YaziVerError('disconnected', 'Could not send: ' + e));
+        }
       });
     }
 
@@ -259,7 +290,7 @@
     /** Downloads a PDF from the same site (with session cookies) and prints it. */
     async printPdfUrl(printer, url, opts) {
       var res = await fetch(url, { credentials: 'same-origin' });
-      if (!res.ok) throw new YaziVerError('fetch_failed', url + ' indirilemedi (' + res.status + ')');
+      if (!res.ok) throw new YaziVerError('fetch_failed', url + ' could not be downloaded (' + res.status + ')');
       return this.printPdf(printer, await res.arrayBuffer(), opts);
     }
   }
