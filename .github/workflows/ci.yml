@@ -43,7 +43,7 @@ jobs:
       - name: Unit and integration tests
         # Integration tests start the real service on 127.0.0.1 and use a fake network
         # printer (and fake lp/lpstat on Linux/macOS). No physical printer is needed.
-        run: cargo test --all-targets --all-features --locked
+        run: cargo test --all-targets --all-features --locked --no-fail-fast
       - name: Release build
         run: cargo build --release --locked
 
