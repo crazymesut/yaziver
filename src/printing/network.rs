@@ -114,14 +114,14 @@ mod tests {
         assert!(e.message.contains("nothing was sent"), "{}", e.message);
     }
 
+    // Not on Windows: there a loopback connection takes the whole 64 MB job into its
+    // buffers even when the other side never reads (also with a small receive buffer, as
+    // CI showed), so the write never stalls. The time limit itself is the same code on
+    // every platform.
+    #[cfg(not(windows))]
     #[tokio::test]
     async fn printer_that_stops_reading_times_out_and_reports_progress() {
-        // A small, fixed receive buffer: without it Windows grows the loopback window and
-        // takes the whole job into its buffers, so the write never stalls.
-        let socket = tokio::net::TcpSocket::new_v4().unwrap();
-        socket.set_recv_buffer_size(64 * 1024).unwrap();
-        socket.bind("127.0.0.1:0".parse().unwrap()).unwrap();
-        let l = socket.listen(1).unwrap();
+        let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = l.local_addr().unwrap().to_string();
         // Accept, then never read: the socket buffers fill and writes stall.
         let hold = tokio::spawn(async move {
