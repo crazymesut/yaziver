@@ -151,18 +151,29 @@ itself, cannot carry a private key and cannot change an existing site.
   The tag is accepted only as `MAJOR.MINOR.PATCH`, because it becomes part of the download
   URL.
 - Installing an update needs a click on the management page (token-protected, like the rest
-  of its API). YaziVer downloads the package and `SHA256SUMS.txt` from the same GitHub
-  release, checks the SHA-256, unpacks into a staging folder next to the install, runs the
+  of its API). YaziVer downloads the package, `SHA256SUMS.txt` and `SHA256SUMS.txt.sig`
+  from the same GitHub release, verifies the Ed25519 signature of `SHA256SUMS.txt` with the
+  release public key built into the app (`UPDATE_KEY` in `update.rs`), checks the SHA-256,
+  unpacks into a staging folder next to the install, runs the
   new program's `--version` and requires exactly the expected version, then swaps it in by
   renaming (rolled back if a step fails). The new program runs with the same user's rights;
   no privilege elevation is attempted.
+- The private signing key is a secret of the `release` environment on GitHub. Only the
+  release job of `build.yml` can read it, only for `v*` tags, and only after the maintainer
+  approves that run. The job also checks that the secret matches the public key in the app.
 - What this protects against: corrupted or truncated downloads, a wrong or mixed-up package,
-  a package for another version, and a half-installed update. What it does **not** protect
-  against: a compromised GitHub account or release (the checksum comes from the same place
-  as the package), or a compromised build. The packages are not code-signed with a paid
-  certificate, so there is no signature to check beyond the macOS ad-hoc one. Users who need
-  more should verify the build provenance attestation (`gh attestation verify`) and update by
-  hand, or turn the check off.
+  a package for another version, a half-installed update, and release files that were
+  replaced or added on GitHub without going through an approved release run (for example
+  with a leaked token that can upload release assets or push tags). What it does **not**
+  protect against: a compromised maintainer account (it can approve a run), changes to the
+  workflow or code that the maintainer approves without noticing, or a compromised build
+  environment. Versions up to 0.4.0 check only the SHA-256 from the same release. The
+  packages are not code-signed with a paid certificate, so the operating system shows no
+  publisher. Users who need more should verify the build provenance attestation
+  (`gh attestation verify`) and update by hand, or turn the check off.
+- If the signing key is lost or must be replaced, the next release has to be signed with the
+  old key while carrying the new public key; without the old key, installed copies cannot
+  update themselves and need one manual update.
 - Homebrew installs are not replaced by the app; `brew upgrade` stays in charge of them.
 - Releases are built by GitHub Actions from a tag, with `SHA256SUMS.txt` and a signed build
   provenance attestation (`gh attestation verify`). Actions are pinned to commit SHAs.

@@ -34,6 +34,10 @@ const OLD: &str = ".yaziver-old-";
 /// Downloads are unpacked in `.yaziver-update-*` next to the install, on the same disk.
 const STAGING: &str = ".yaziver-update-";
 const MAX_DOWNLOAD_BYTES: &str = "209715200";
+/// Public half of the release signing key (Ed25519, base64). The release workflow signs
+/// `SHA256SUMS.txt` with the private half, kept as a secret of the `release` environment
+/// on GitHub; an update is installed only if that signature verifies with this key.
+const UPDATE_KEY: &str = "zqqCBXN52NsiBnZKLG275i8PSXvDfIeHM7+0bsug6fk=";
 
 struct State {
     latest: Option<String>,
@@ -287,7 +291,7 @@ pub fn install(config: &Path) -> Result<PathBuf> {
             "An update is already being installed",
         ));
     }
-    let result = install_from(DOWNLOADS, &version, &install_kind(config));
+    let result = install_from(DOWNLOADS, &version, &install_kind(config), &release_key());
     match &result {
         Ok(_) => tracing::info!("v{version} installed"),
         Err(e) => {
@@ -298,7 +302,30 @@ pub fn install(config: &Path) -> Result<PathBuf> {
     result
 }
 
-fn install_from(base: &str, version: &str, kind: &Install) -> Result<PathBuf> {
+fn release_key() -> [u8; 32] {
+    use base64::Engine;
+    base64::engine::general_purpose::STANDARD
+        .decode(UPDATE_KEY)
+        .ok()
+        .and_then(|k| k.try_into().ok())
+        .expect("UPDATE_KEY is 32 bytes of base64")
+}
+
+/// Checks that `sums` (the bytes of `SHA256SUMS.txt`) carry the release signature
+/// (`SHA256SUMS.txt.sig`: base64 of a 64-byte Ed25519 signature).
+fn verify_sums(sums: &[u8], sig: &str, key: &[u8; 32]) -> Result<(), String> {
+    use base64::Engine;
+    use ed25519_dalek::{Signature, VerifyingKey};
+    let key = VerifyingKey::from_bytes(key).map_err(|e| format!("bad key: {e}"))?;
+    let sig = base64::engine::general_purpose::STANDARD
+        .decode(sig.trim())
+        .map_err(|e| format!("the signature is not base64: {e}"))?;
+    let sig = Signature::from_slice(&sig).map_err(|e| format!("not a signature: {e}"))?;
+    key.verify_strict(sums, &sig)
+        .map_err(|_| "the checksums are not signed with the release key".to_string())
+}
+
+fn install_from(base: &str, version: &str, kind: &Install, key: &[u8; 32]) -> Result<PathBuf> {
     let (dir, asset) = match (kind, asset_for(kind)) {
         (Install::Homebrew, _) => {
             return Err(user(
@@ -333,6 +360,21 @@ fn install_from(base: &str, version: &str, kind: &Install) -> Result<PathBuf> {
 
     let sums = staging.path().join("SHA256SUMS.txt");
     download(&url("SHA256SUMS.txt"), &sums)?;
+    // The checksums must be signed with the release key before anything else is trusted.
+    let signature = staging.path().join("SHA256SUMS.txt.sig");
+    download(&url("SHA256SUMS.txt.sig"), &signature).map_err(|_| {
+        user(
+            "update_signature",
+            version,
+            "the release has no SHA256SUMS.txt.sig",
+        )
+    })?;
+    verify_sums(
+        &std::fs::read(&sums)?,
+        &std::fs::read_to_string(&signature).unwrap_or_default(),
+        key,
+    )
+    .map_err(|why| user("update_signature", version, why))?;
     let package = staging.path().join(asset);
     download(&url(asset), &package)?;
     let expected = expected_sum(&std::fs::read_to_string(&sums).unwrap_or_default(), asset)
@@ -908,6 +950,95 @@ mod tests {
     }
 
     #[cfg(unix)]
+    /// Key pair for the tests (the real private key is never in the repository).
+    fn test_signer() -> ed25519_dalek::SigningKey {
+        ed25519_dalek::SigningKey::from_bytes(&[7u8; 32])
+    }
+
+    fn test_key() -> [u8; 32] {
+        test_signer().verifying_key().to_bytes()
+    }
+
+    fn sign(data: &[u8], signer: &ed25519_dalek::SigningKey) -> Vec<u8> {
+        use base64::Engine;
+        use ed25519_dalek::Signer;
+        base64::engine::general_purpose::STANDARD
+            .encode(signer.sign(data).to_bytes())
+            .into_bytes()
+    }
+
+    /// `SHA256SUMS.txt` and its signature, as the release workflow publishes them.
+    fn signed_sums(sums: String) -> Vec<(String, Vec<u8>)> {
+        let sig = sign(sums.as_bytes(), &test_signer());
+        vec![
+            ("SHA256SUMS.txt".into(), sums.into_bytes()),
+            ("SHA256SUMS.txt.sig".into(), sig),
+        ]
+    }
+
+    #[test]
+    fn the_release_key_is_valid() {
+        assert!(ed25519_dalek::VerifyingKey::from_bytes(&release_key()).is_ok());
+        assert_ne!(release_key(), test_key());
+    }
+
+    #[test]
+    fn the_release_workflow_checks_the_same_key() {
+        let workflow = include_str!("../.github/workflows/build.yml");
+        assert!(
+            workflow.contains(&format!("UPDATE_PUBLIC_KEY: {UPDATE_KEY}")),
+            "build.yml must compare the signing secret with UPDATE_KEY"
+        );
+    }
+
+    #[test]
+    fn checksums_must_carry_the_release_signature() {
+        let sums = b"abc  YaziVer-macos.zip\n";
+        let good = String::from_utf8(sign(sums, &test_signer())).unwrap();
+        assert_eq!(verify_sums(sums, &good, &test_key()), Ok(()));
+        assert_eq!(verify_sums(sums, &format!("{good}\n"), &test_key()), Ok(()));
+        // Changed checksums, another key, the real key, garbage, nothing.
+        assert!(verify_sums(b"abd  YaziVer-macos.zip\n", &good, &test_key()).is_err());
+        let other = ed25519_dalek::SigningKey::from_bytes(&[8u8; 32]);
+        let foreign = String::from_utf8(sign(sums, &other)).unwrap();
+        assert!(verify_sums(sums, &foreign, &test_key()).is_err());
+        assert!(verify_sums(sums, &good, &release_key()).is_err());
+        assert!(verify_sums(sums, "not base64!", &test_key()).is_err());
+        assert!(verify_sums(sums, "AAAA", &test_key()).is_err());
+        assert!(verify_sums(sums, "", &test_key()).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn unsigned_or_wrongly_signed_releases_are_refused() {
+        let d = tempfile::tempdir().unwrap();
+        let (kind, pkg, exe) = setup(d.path(), "9.9.9");
+        let asset = asset_for(&kind).unwrap();
+        let sums = format!("{}  {asset}\n", hex::encode(Sha256::digest(&pkg)));
+        let other = ed25519_dalek::SigningKey::from_bytes(&[8u8; 32]);
+        for (what, sig) in [
+            ("no signature", None),
+            ("another key", Some(sign(sums.as_bytes(), &other))),
+            (
+                "other content",
+                Some(sign(b"something else", &test_signer())),
+            ),
+            ("garbage", Some(b"???".to_vec())),
+        ] {
+            let mut files = vec![
+                ("SHA256SUMS.txt".to_string(), sums.clone().into_bytes()),
+                (asset.to_string(), pkg.clone()),
+            ];
+            if let Some(sig) = sig {
+                files.push(("SHA256SUMS.txt.sig".into(), sig));
+            }
+            let base = serve(files);
+            let e = install_from(&base, "9.9.9", &kind, &test_key()).unwrap_err();
+            assert_eq!(code(e), "update_signature", "{what}");
+            assert_eq!(says(&exe), "yaziver 0.0.1", "{what}: nothing changed");
+        }
+    }
+
     fn code(e: anyhow::Error) -> &'static str {
         e.downcast_ref::<crate::sites::UserError>()
             .map_or("other", |u| u.code)
@@ -920,14 +1051,10 @@ mod tests {
         let (kind, pkg, exe) = setup(d.path(), "9.9.9");
         let asset = asset_for(&kind).unwrap();
         let sum = hex::encode(Sha256::digest(&pkg));
-        let base = serve(vec![
-            (
-                "SHA256SUMS.txt".into(),
-                format!("{sum}  {asset}\n").into_bytes(),
-            ),
-            (asset.into(), pkg),
-        ]);
-        let started = install_from(&base, "9.9.9", &kind).unwrap();
+        let mut files = signed_sums(format!("{sum}  {asset}\n"));
+        files.push((asset.into(), pkg));
+        let base = serve(files);
+        let started = install_from(&base, "9.9.9", &kind, &test_key()).unwrap();
         assert_eq!(started, exe);
         assert_eq!(says(&exe), "yaziver 9.9.9");
         let dir = exe
@@ -960,48 +1087,50 @@ mod tests {
         let (kind, pkg, exe) = setup(d.path(), "9.9.9");
         let asset = asset_for(&kind).unwrap();
         let good = hex::encode(Sha256::digest(&pkg));
-        let sums = |s: &str| {
-            (
-                String::from("SHA256SUMS.txt"),
-                format!("{s}  {asset}\n").into_bytes(),
-            )
+        let sums = |s: &str| signed_sums(format!("{s}  {asset}\n"));
+        let with = |mut files: Vec<(String, Vec<u8>)>, extra: Vec<(String, Vec<u8>)>| {
+            files.extend(extra);
+            files
         };
 
         // Wrong checksum.
-        let base = serve(vec![sums(&"0".repeat(64)), (asset.into(), pkg.clone())]);
+        let base = serve(with(
+            sums(&"0".repeat(64)),
+            vec![(asset.into(), pkg.clone())],
+        ));
         assert_eq!(
-            code(install_from(&base, "9.9.9", &kind).unwrap_err()),
+            code(install_from(&base, "9.9.9", &kind, &test_key()).unwrap_err()),
             "update_checksum"
         );
         // No checksum for this package.
-        let base = serve(vec![
-            (String::from("SHA256SUMS.txt"), b"".to_vec()),
-            (asset.into(), pkg.clone()),
-        ]);
+        let base = serve(with(
+            signed_sums(String::new()),
+            vec![(asset.into(), pkg.clone())],
+        ));
         assert_eq!(
-            code(install_from(&base, "9.9.9", &kind).unwrap_err()),
+            code(install_from(&base, "9.9.9", &kind, &test_key()).unwrap_err()),
             "update_checksum"
         );
         // Missing file.
-        let base = serve(vec![sums(&good)]);
+        let base = serve(sums(&good));
         assert_eq!(
-            code(install_from(&base, "9.9.9", &kind).unwrap_err()),
+            code(install_from(&base, "9.9.9", &kind, &test_key()).unwrap_err()),
             "update_download"
         );
         // The package holds another version than the release says.
-        let base = serve(vec![sums(&good), (asset.into(), pkg.clone())]);
+        let base = serve(with(sums(&good), vec![(asset.into(), pkg.clone())]));
         assert_eq!(
-            code(install_from(&base, "9.9.8", &kind).unwrap_err()),
+            code(install_from(&base, "9.9.8", &kind, &test_key()).unwrap_err()),
             "update_invalid"
         );
         // Not an archive at all.
         let junk = b"not an archive".to_vec();
-        let base = serve(vec![
+        let base = serve(with(
             sums(&hex::encode(Sha256::digest(&junk))),
-            (asset.into(), junk),
-        ]);
+            vec![(asset.into(), junk)],
+        ));
         assert_eq!(
-            code(install_from(&base, "9.9.9", &kind).unwrap_err()),
+            code(install_from(&base, "9.9.9", &kind, &test_key()).unwrap_err()),
             "update_invalid"
         );
 
@@ -1023,7 +1152,13 @@ mod tests {
 
     #[test]
     fn homebrew_and_unsupported_installs_are_refused() {
-        let e = install_from("http://127.0.0.1:1", "9.9.9", &Install::Homebrew).unwrap_err();
+        let e = install_from(
+            "http://127.0.0.1:1",
+            "9.9.9",
+            &Install::Homebrew,
+            &test_key(),
+        )
+        .unwrap_err();
         assert_eq!(
             e.downcast_ref::<crate::sites::UserError>().unwrap().code,
             "update_homebrew"
@@ -1032,6 +1167,7 @@ mod tests {
             "http://127.0.0.1:1",
             "9.9.9",
             &Install::Unsupported("platform"),
+            &test_key(),
         )
         .unwrap_err();
         assert_eq!(
@@ -1052,7 +1188,7 @@ mod tests {
             .unwrap()
             .to_path_buf();
         std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o555)).unwrap();
-        let r = install_from("http://127.0.0.1:1", "9.9.9", &kind);
+        let r = install_from("http://127.0.0.1:1", "9.9.9", &kind, &test_key());
         std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
         if nix_is_root() {
             return; // root can write anyway

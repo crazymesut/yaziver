@@ -6,6 +6,14 @@ unless a change is listed under **Changed (compatibility)**.
 
 ## Unreleased
 
+### Security
+
+- In-app updates check that `SHA256SUMS.txt` is signed with the YaziVer release key
+  (Ed25519; the public key is built into the app) before downloading the package. Unsigned or
+  wrongly signed releases are refused with the new error code `update_signature`. The key is
+  a secret of a GitHub environment that needs the maintainer's approval for each release.
+  Versions up to 0.4.0 do not check the signature.
+
 ## 0.4.0 — 2026-12-18
 
 Upgrading from 0.3.0: download the new package from the release page, or run
