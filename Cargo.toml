@@ -27,7 +27,7 @@ tempfile = "3"
 time = "0.3"
 tokio = { version = "1", features = ["full"] }
 toml = "0.8"
-toml_edit = "0.22"
+toml_edit = "0.25"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
