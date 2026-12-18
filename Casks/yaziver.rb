@@ -1,6 +1,6 @@
 cask "yaziver" do
-  version "0.3.0"
-  sha256 "22cfcb9c9107b8548d860fb6aee8cd3bd441a751cca930d486ea3e21e2bf8a02"
+  version "0.4.0"
+  sha256 "b7107f8441e0c7b5efdcf9d2c61d0b48d9d394977cd700067b9df0a86937beca"
 
   url "https://github.com/crazymesut/yaziver/releases/download/v#{version}/YaziVer-macos.zip"
   name "YaziVer"
