@@ -6,6 +6,11 @@
     "update": "Yeni sürüm var: v{}",
     "sites": "Sitelerim...",
     "autostart": "Bilgisayar açılınca başlat",
+    "check_updates": "Güncellemeleri kontrol et",
+    "checking": "Güncellemeler kontrol ediliyor…",
+    "auto_updates": "Güncellemeleri otomatik kontrol et",
+    "up_to_date": "güncel",
+    "check_failed": "kontrol edilemedi",
     "quit": "Çıkış"
   },
   "ui": {

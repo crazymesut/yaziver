@@ -6,6 +6,11 @@
     "update": "Nouvelle version disponible : v{}",
     "sites": "Mes sites...",
     "autostart": "Lancer à l'ouverture de session",
+    "check_updates": "Rechercher des mises à jour",
+    "checking": "Recherche des mises à jour…",
+    "auto_updates": "Rechercher automatiquement les mises à jour",
+    "up_to_date": "à jour",
+    "check_failed": "vérification impossible",
     "quit": "Quitter"
   },
   "ui": {

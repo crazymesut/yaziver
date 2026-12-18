@@ -12,6 +12,12 @@ enum UserEvent {
     Menu(MenuEvent),
     ServerStopped(String),
     UpdateAvailable(String),
+    /// Result of a check started from the menu: the newer version, if any.
+    /// `manual` is true when the user asked for it with "Check for updates".
+    Checked {
+        result: Result<Option<String>, String>,
+        manual: bool,
+    },
 }
 
 pub fn run(path: PathBuf, custom_config: bool) -> Result<()> {
@@ -43,6 +49,16 @@ pub fn run(path: PathBuf, custom_config: bool) -> Result<()> {
         open_browser(&format!("{base}#{token}:update"));
     }
     let cfg = Config::load(&path)?;
+    let auto_check = cfg.check_updates;
+    let config_path = path.clone();
+    let check_proxy = event_loop.create_proxy();
+    let check = move |manual: bool| {
+        let proxy = check_proxy.clone();
+        std::thread::spawn(move || {
+            let result = update::check_now().map_err(|e| format!("{e:#}"));
+            let _ = proxy.send_event(UserEvent::Checked { result, manual });
+        });
+    };
     let proxy = event_loop.create_proxy();
     let update_proxy = event_loop.create_proxy();
     update::spawn_periodic(path.clone(), move |v| {
@@ -57,7 +73,10 @@ pub fn run(path: PathBuf, custom_config: bool) -> Result<()> {
 
     let text = i18n::Menu::system();
     let status = MenuItem::new(format!("● {}", text.get("running")), false, None);
+    let version = MenuItem::new(format!("YaziVer v{}", update::CURRENT), false, None);
     let sites = MenuItem::new(text.get("sites"), true, None);
+    let check_item = MenuItem::new(text.get("check_updates"), true, None);
+    let auto_update = CheckMenuItem::new(text.get("auto_updates"), true, auto_check, None);
     let auto = CheckMenuItem::new(text.get("autostart"), true, autostart::is_enabled(), None);
     let quit = MenuItem::new(text.get("quit"), true, None);
     let update_item = MenuItem::new("", true, None);
@@ -65,9 +84,12 @@ pub fn run(path: PathBuf, custom_config: bool) -> Result<()> {
     let menu = Menu::new();
     menu.append_items(&[
         &status,
+        &version,
         &PredefinedMenuItem::separator(),
         &sites,
         &PredefinedMenuItem::separator(),
+        &check_item,
+        &auto_update,
         &auto,
         &quit,
     ])?;
@@ -111,15 +133,57 @@ pub fn run(path: PathBuf, custom_config: bool) -> Result<()> {
             Event::UserEvent(UserEvent::UpdateAvailable(v)) => {
                 update_item.set_text(text.get("update").replace("{}", &v));
                 if !update_shown {
-                    update_shown = menu_handle.insert(&update_item, 1).is_ok();
+                    update_shown = menu_handle.insert(&update_item, 2).is_ok();
+                }
+            }
+            Event::UserEvent(UserEvent::Checked { result, manual }) => {
+                check_item.set_text(text.get("check_updates"));
+                check_item.set_enabled(true);
+                let note = match &result {
+                    Ok(Some(_)) => String::new(),
+                    Ok(None) => format!(" — {}", text.get("up_to_date")),
+                    Err(e) => {
+                        tracing::info!("update check: {e}");
+                        format!(" — {}", text.get("check_failed"))
+                    }
+                };
+                version.set_text(format!("YaziVer v{}{note}", update::CURRENT));
+                if let Ok(Some(v)) = result {
+                    update_item.set_text(text.get("update").replace("{}", &v));
+                    if !update_shown {
+                        update_shown = menu_handle.insert(&update_item, 2).is_ok();
+                    }
+                    if manual {
+                        open_browser(&format!("{base}#{token}:update"));
+                    }
                 }
             }
             Event::UserEvent(UserEvent::Menu(e)) => {
                 let open = |tab: &str| open_browser(&format!("{base}#{token}:{tab}"));
+                // The management page can change this setting too.
+                if e.id != auto_update.id() {
+                    if let Ok(c) = Config::load(&config_path) {
+                        auto_update.set_checked(c.check_updates);
+                    }
+                }
                 if e.id == update_item.id() {
                     open("update");
                 } else if e.id == sites.id() {
                     open("sites");
+                } else if e.id == check_item.id() {
+                    check_item.set_text(text.get("checking"));
+                    check_item.set_enabled(false);
+                    check(true);
+                } else if e.id == auto_update.id() {
+                    let on = auto_update.is_checked();
+                    match config::set_check_updates(&config_path, on) {
+                        Ok(()) if on => check(false),
+                        Ok(()) => {}
+                        Err(err) => {
+                            tracing::error!("{err:#}");
+                            auto_update.set_checked(!on);
+                        }
+                    }
                 } else if e.id == auto.id() {
                     if let Err(err) = autostart::set(auto.is_checked()) {
                         tracing::error!("{err:#}");

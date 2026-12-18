@@ -155,6 +155,7 @@ Kurulu sürüm, her sekmede başlığın yanında görünür. **Güncelleme** se
 
 - **Güncellemeleri otomatik kontrol et** (varsayılan olarak açık, `check_updates` ayarı): YaziVer günde bir kez GitHub'a en son sürümün hangisi olduğunu sorar. Yalnızca sürüm numarası alınır; hiçbir şey indirilmez veya kurulmaz. Ardından tepsi menüsünde **New version available** görünür.
 - **Şimdi kontrol et** hemen sorar.
+- Tepsi menüsü (macOS, Windows) kurulu sürümü gösterir; **Güncellemeleri kontrol et** ve **Güncellemeleri otomatik kontrol et** (aynı ayar) seçenekleri vardır. Yeni sürüm bulunursa **Güncellemeleri kontrol et**, **Güncelleme** sekmesini açar.
 - Daha yeni bir sürüm varsa **vX.Y.Z sürümüne güncelle** düğmesi görünür. YaziVer, GitHub sürümünden paketi ve `SHA256SUMS.txt` dosyasını indirir, paketin SHA-256 değerini doğrular, paketi açar, yeni programın çalıştığını ve beklenen sürümü bildirdiğini kontrol eder, sonra kendini değiştirir. Çalışan yazdırma işleri önce tamamlanır (en fazla 15 sn), ardından YaziVer yeniden başlar ve **Güncelleme** sekmesini tekrar açar. Herhangi bir adım başarısız olursa hiçbir şey değişmez. Önceki sürüm bir sonraki başlatmaya kadar yenisinin yanında kalır, sonra silinir.
 
 Neyin değiştirildiği: macOS'ta uygulama paketi (`YaziVer.app`), Windows'ta YaziVer klasöründeki program dosyaları (`config.toml` ve sizin eklediğiniz diğer dosyalar kalır), Linux x64'te `yaziver` dosyası. Siteler, sertifikalar ve geçmiş ayar klasöründe durur ve bunlara dokunulmaz.
