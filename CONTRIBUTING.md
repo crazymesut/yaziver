@@ -3,6 +3,8 @@
 Thanks for helping. YaziVer is small on purpose: one binary, a few dependencies, a
 dependency-free JavaScript client. Please keep it that way.
 
+Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
 ## Before you start
 
 - For a bug, open an issue with the version, OS, printer and steps. For a security problem,

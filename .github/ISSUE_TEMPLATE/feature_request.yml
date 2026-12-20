@@ -1,0 +1,39 @@
+name: Feature request
+description: Suggest a new feature or a change.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        YaziVer is small on purpose. Changes that add a dependency, a runtime or a background service need a strong reason. See [CONTRIBUTING.md](https://github.com/crazymesut/yaziver/blob/main/CONTRIBUTING.md).
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do, and what stops you today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: How it could work, from the point of view of your web page or the user.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options:
+        - JavaScript client / WebSocket protocol
+        - Printing (raw, PDF, network)
+        - Sites, keys and signatures
+        - Tray app / management page
+        - Command line
+        - Installation and updates
+        - Documentation
