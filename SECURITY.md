@@ -34,7 +34,7 @@ Out of scope:
 - a site the user added being able to print to the printers it was allowed to use,
 - printers that accept jobs from anyone on the network (raw TCP port 9100 has no
   authentication; that is the printer's design, not YaziVer's),
-- the missing paid code-signing certificate (documented in the README).
+- the missing paid code-signing certificate (see [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md)).
 
 How YaziVer is meant to be secure, and its known limits, are described in
 [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md).

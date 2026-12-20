@@ -46,7 +46,7 @@ Web sayfanız  ──WebSocket──▶  YaziVer (kullanıcının bilgisayarı) 
 | Platform | Arayüz | Sistem yazıcıları | Durum |
 |---|---|---|---|
 | macOS | Menü çubuğu uygulaması | CUPS (`lp`, `lpstat`) | Destekleniyor |
-| Windows | Sistem tepsisi uygulaması | Windows spooler; PDF için SumatraPDF | Yazıldı, henüz gerçek bir Windows bilgisayarda denenmedi |
+| Windows | Sistem tepsisi uygulaması | Windows spooler; PDF için SumatraPDF | Destekleniyor |
 | Linux | Tepsi simgesi yok; `yaziver ui` | CUPS (`lp`, `lpstat`) | Komut satırı + yönetim sayfası |
 
 ## Kurulum
@@ -59,10 +59,7 @@ Web sayfanız  ──WebSocket──▶  YaziVer (kullanıcının bilgisayarı) 
 | Windows x64 | [YaziVer-windows-x64.zip](https://github.com/crazymesut/yaziver/releases/latest/download/YaziVer-windows-x64.zip) |
 | Linux x64 | [YaziVer-linux-x64.tar.gz](https://github.com/crazymesut/yaziver/releases/latest/download/YaziVer-linux-x64.tar.gz) |
 
-Tüm sürümler ve checksum'lar [releases sayfasında](https://github.com/crazymesut/yaziver/releases). Derlemeler kod imzalı değildir:
-
-- **macOS**: uygulama hasarlı ya da açılamıyor derse bir kez `xattr -dr com.apple.quarantine /Applications/YaziVer.app` çalıştırın.
-- **Windows**: SmartScreen çıkarsa **Ek bilgi → Yine de çalıştır** deyin.
+Tüm sürümler ve checksum'lar [releases sayfasında](https://github.com/crazymesut/yaziver/releases).
 
 ### macOS
 
@@ -76,20 +73,24 @@ brew install --cask yaziver
 
 Ya da elle:
 
-1. `YaziVer.app` dosyasını `/Applications` içine taşıyıp açın. (`.app` yoksa: [macOS uygulamasını paketleme](#macos-uygulamasını-paketleme).)
-2. İlk açılışta YaziVer:
+1. `YaziVer.app` dosyasını `/Applications` içine taşıyın. (`.app` yoksa: [macOS uygulamasını paketleme](#macos-uygulamasını-paketleme).)
+2. Terminal'de bir kez şunu çalıştırın:
+
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/YaziVer.app
+   ```
+
+3. `YaziVer.app` uygulamasını açın. İlk açılışta YaziVer:
    - ayar dosyasını ve yerel bir sertifika oluşturur,
    - bu sertifikaya güvenmek için izninizi ister,
    - **Start at login** (bilgisayar açılınca başlat) seçeneğini açar (menüden kapatabilirsiniz).
-3. Menü çubuğunda bir yazıcı simgesi belirir. Menü, sisteminizin dilinde açılır.
-
-Uygulama Apple onaylı (notarized) değildir, macOS "bilinmeyen geliştirici" uyarısı verebilir. **Sistem Ayarları → Gizlilik ve Güvenlik** üzerinden izin verin.
+4. Menü çubuğunda bir yazıcı simgesi belirir. Menü, sisteminizin dilinde açılır.
 
 Uygulamayı ilk açılıştan *önce* kalıcı yerine taşıyın: açılışta başlatma, çalıştırılabilir dosyanın yolunu kaydeder. Sonradan taşırsanız **Start at login** seçeneğini kapatıp açın.
 
 ### Windows
 
-1. Zip'i indirip kalıcı bir klasöre açın ve `yaziver.exe` dosyasına çift tıklayın. Konsol penceresi olmadan, sistem tepsisinde çalışır. [Komut satırı](#komut-satırı) için aynı klasördeki `yaziver-cli.exe` dosyasını kullanın.
+1. Zip'i indirip kalıcı bir klasöre açın ve `yaziver.exe` dosyasına çift tıklayın. İlk açılışta Windows mavi bir pencere gösterirse **Ek bilgi → Yine de çalıştır** deyin. Konsol penceresi olmadan, sistem tepsisinde çalışır. [Komut satırı](#komut-satırı) için aynı klasördeki `yaziver-cli.exe` dosyasını kullanın.
 2. PDF yazdırmak için [SumatraPDF](https://www.sumatrapdfreader.org/) portable sürümünü `SumatraPDF.exe` adıyla yanına koyun ya da ayarlarda `[pdf] sumatra_path` verin.
 
 Ham yazdırma için SumatraPDF gerekmez.
@@ -650,8 +651,6 @@ codesign --force -s - "$APP"   # ad-hoc imza
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing
 gh attestation verify YaziVer-macos.zip --repo crazymesut/yaziver
 ```
-
-Paketler ücretli bir sertifikayla kod imzalı değildir: macOS Gatekeeper uyarısı gösterir, Windows SmartScreen uyarabilir. Bkz. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#releases).
 
 ### Proje yapısı
 
