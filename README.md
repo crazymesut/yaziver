@@ -46,7 +46,7 @@ Your web page  ──WebSocket──▶  YaziVer (user's computer)  ──▶  U
 | Platform | Interface | System printing | Status |
 |---|---|---|---|
 | macOS | Menu bar app | CUPS (`lp`, `lpstat`) | Supported |
-| Windows | System tray app | Windows spooler; SumatraPDF for PDF | Implemented, not yet tested on a real Windows machine |
+| Windows | System tray app | Windows spooler; SumatraPDF for PDF | Supported |
 | Linux | No tray icon; `yaziver ui` | CUPS (`lp`, `lpstat`) | Command line + management page |
 
 ## Installation
@@ -59,10 +59,7 @@ Your web page  ──WebSocket──▶  YaziVer (user's computer)  ──▶  U
 | Windows x64 | [YaziVer-windows-x64.zip](https://github.com/crazymesut/yaziver/releases/latest/download/YaziVer-windows-x64.zip) |
 | Linux x64 | [YaziVer-linux-x64.tar.gz](https://github.com/crazymesut/yaziver/releases/latest/download/YaziVer-linux-x64.tar.gz) |
 
-All versions and checksums are on the [releases page](https://github.com/crazymesut/yaziver/releases). The builds are not code-signed:
-
-- **macOS**: if it says the app is damaged or cannot be opened, run `xattr -dr com.apple.quarantine /Applications/YaziVer.app` once.
-- **Windows**: if SmartScreen appears, click **More info → Run anyway**.
+All versions and checksums are on the [releases page](https://github.com/crazymesut/yaziver/releases).
 
 ### macOS
 
@@ -76,20 +73,24 @@ brew install --cask yaziver
 
 Or manually:
 
-1. Move `YaziVer.app` to `/Applications` and open it. (No `.app`? See [Building the macOS app](#building-the-macos-app).)
-2. On first launch YaziVer:
+1. Move `YaziVer.app` to `/Applications`. (No `.app`? See [Building the macOS app](#building-the-macos-app).)
+2. Run this once in Terminal:
+
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/YaziVer.app
+   ```
+
+3. Open `YaziVer.app`. On first launch YaziVer:
    - creates its config file and a local certificate,
    - asks for permission to trust that certificate,
    - enables **Start at login** (you can turn this off from the menu).
-3. A printer icon appears in the menu bar.
-
-The app is not notarized, so macOS may warn about an unidentified developer. Allow it in **System Settings → Privacy & Security**.
+4. A printer icon appears in the menu bar.
 
 Move the app to its final location *before* the first launch: start at login records the path of the executable. If you move it later, toggle **Start at login** off and on.
 
 ### Windows
 
-1. Download and extract the zip into a permanent folder, then double-click `yaziver.exe`. It runs in the system tray, without a console window. For the [command line](#command-line), use `yaziver-cli.exe` from the same folder.
+1. Download and extract the zip into a permanent folder, then double-click `yaziver.exe`. If Windows shows a blue window on first launch, click **More info → Run anyway**. It runs in the system tray, without a console window. For the [command line](#command-line), use `yaziver-cli.exe` from the same folder.
 2. For PDF printing, put the portable [SumatraPDF](https://www.sumatrapdfreader.org/) next to it as `SumatraPDF.exe`, or set `[pdf] sumatra_path` in the config.
 
 Raw printing does not need SumatraPDF.
@@ -650,8 +651,6 @@ The result is for the architecture you build on.
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing
 gh attestation verify YaziVer-macos.zip --repo crazymesut/yaziver
 ```
-
-The packages are not code-signed with a paid certificate: macOS shows a Gatekeeper warning and Windows SmartScreen may warn. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#releases).
 
 ### Project layout
 

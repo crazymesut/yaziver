@@ -106,12 +106,6 @@ parser that sees untrusted data, plus a differential test of the origin matcher)
 `yaziver-cli.exe` with one) and Linux x64 (built on Ubuntu 22.04 for an older glibc), then a
 GitHub Release with `SHA256SUMS.txt` and a build provenance attestation.
 
-Code signing: the macOS app is ad-hoc signed and not notarized (needs a paid Apple Developer
-ID); the Windows executables are not Authenticode-signed (needs a paid certificate or a
-service such as SignPath for open source). Both can be added to the release job when a
-certificate is available; until then users see a Gatekeeper or SmartScreen warning, and
-checksums plus attestations are the way to verify a download.
-
 In-app updates (`update.rs`) depend on the release format. Installed copies download
 `SHA256SUMS.txt`, its signature `SHA256SUMS.txt.sig` (base64 Ed25519 over the file's bytes,
 made by the release job with the `UPDATE_SIGNING_KEY` secret of the `release` environment)
