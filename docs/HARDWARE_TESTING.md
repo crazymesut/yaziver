@@ -14,7 +14,7 @@ tested**; do not copy results from an earlier release.
 |---|---|---|---|
 | macOS (Apple Silicon) | 2026-12-18, v0.4.0 (partial) | Mesut KURT | #40 ✅ (tray **Updates** submenu, **Check now** says up to date). Also: `brew upgrade --cask yaziver` from 0.3.0 to 0.4.0 worked and the app started. Printing items (#1–#32) and the other update items not recorded yet |
 | macOS (Intel) | not tested | | universal build, not run on Intel |
-| Windows 10/11 x64 | **not tested** | | compiled and linted in CI; spooler and SumatraPDF paths never run on a real machine |
+| Windows 10/11 x64 | tested, no problems found | | reported 2026-12-23; test date, version and item results not recorded |
 | Linux x64 (CUPS) | not tested on hardware | | CI runs all tests with fake `lp`/`lpstat` |
 
 Update this table when you test.
