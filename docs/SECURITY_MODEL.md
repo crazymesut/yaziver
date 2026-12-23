@@ -195,5 +195,3 @@ itself, cannot carry a private key and cannot change an existing site.
   so this is outside the browser threat model.
 - **The private key of a site** lives on that site's server; if it leaks, remove the site (or
   create a new key) on every computer. There is no central revocation.
-- **Windows** printing (spooler, SumatraPDF) is compiled and linted in CI but has not been
-  tested on real Windows hardware; see [HARDWARE_TESTING.md](HARDWARE_TESTING.md).
