@@ -14,6 +14,10 @@ unless a change is listed under **Changed (compatibility)**.
   a secret of a GitHub environment that needs the maintainer's approval for each release.
   Versions up to 0.4.0 do not check the signature.
 
+### Added
+
+- Demo videos (English and Turkish) in `README.md` and `README.tr.md`.
+
 ## 0.4.0 — 2026-12-18
 
 Upgrading from 0.3.0: download the new package from the release page, or run

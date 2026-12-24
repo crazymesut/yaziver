@@ -8,6 +8,12 @@
 
 YaziVer, web sitenizin kullanıcının bilgisayarındaki yazıcılara sessizce (yazdırma penceresi açmadan) çıktı göndermesini sağlar. O bilgisayarda çalışan, Rust ile yazılmış küçük bir uygulamadır. Web sayfanız onunla yerel bir WebSocket üzerinden konuşur.
 
+<p align="center">
+  <a href="https://youtu.be/GD10AhyJB8c"><img src="docs/images/video-tr.jpg" alt="Video: YaziVer ile web sitenizden kargo etiketi yazdırma" width="640"></a>
+</p>
+
+<p align="center"><a href="https://youtu.be/GD10AhyJB8c">Bir dakikalık tanıtım videosunu izleyin</a> | <a href="https://youtu.be/R18PGWYk84I">English</a></p>
+
 ```
 Web sayfanız  ──WebSocket──▶  YaziVer (kullanıcının bilgisayarı)  ──▶  USB / sistem / ağ yazıcısı
       │

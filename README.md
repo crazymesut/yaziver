@@ -8,6 +8,12 @@
 
 YaziVer lets your website print silently, without a print dialog, on the printers of the computer the user is sitting at. It is a small app written in Rust that runs on that computer. Your web page talks to it over a local WebSocket.
 
+<p align="center">
+  <a href="https://youtu.be/R18PGWYk84I"><img src="docs/images/video-en.jpg" alt="Video: print a shipping label from your website with YaziVer" width="640"></a>
+</p>
+
+<p align="center"><a href="https://youtu.be/R18PGWYk84I">Watch the one-minute demo</a> | <a href="https://youtu.be/GD10AhyJB8c">Türkçe</a></p>
+
 ```
 Your web page  ──WebSocket──▶  YaziVer (user's computer)  ──▶  USB / system / network printer
       │
