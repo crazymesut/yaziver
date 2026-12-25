@@ -11,8 +11,8 @@
 use anyhow::{bail, Context, Result};
 use rcgen::{
     BasicConstraints, CertificateParams, CidrSubnet, DistinguishedName, DnType,
-    ExtendedKeyUsagePurpose, GeneralSubtree, IsCa, KeyPair, KeyUsagePurpose, NameConstraints,
-    SanType, SerialNumber,
+    ExtendedKeyUsagePurpose, GeneralSubtree, IsCa, Issuer, KeyPair, KeyUsagePurpose,
+    NameConstraints, SanType, SerialNumber,
 };
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -154,7 +154,7 @@ fn issue_leaf(paths: &CertPaths, ca_key: &KeyPair) -> Result<()> {
         }
         _ => {}
     }
-    let ca = ca_params()?.self_signed(ca_key)?;
+    let ca = Issuer::new(ca_params()?, ca_key);
 
     let mut p = CertificateParams::new(vec!["localhost".to_string()])?;
     p.subject_alt_names
@@ -173,7 +173,7 @@ fn issue_leaf(paths: &CertPaths, ca_key: &KeyPair) -> Result<()> {
     let not_after = p.not_after;
 
     let key = KeyPair::generate()?;
-    let cert = p.signed_by(&key, &ca, ca_key)?;
+    let cert = p.signed_by(&key, &ca)?;
     write_private(&paths.leaf_key, &key.serialize_pem())?;
     fs::write(&paths.leaf_cert, cert.pem())?;
     fs::write(
@@ -458,11 +458,11 @@ mod tests {
         let paths = CertPaths::new(dir.path());
         ensure(&paths).unwrap();
         let ca_key = KeyPair::from_pem(&fs::read_to_string(&paths.ca_key).unwrap()).unwrap();
-        let ca = ca_params().unwrap().self_signed(&ca_key).unwrap();
+        let ca = Issuer::new(ca_params().unwrap(), &ca_key);
         let mut p = CertificateParams::new(vec!["bank.example".to_string()]).unwrap();
         p.extended_key_usages = vec![ExtendedKeyUsagePurpose::ServerAuth];
         let key = KeyPair::generate().unwrap();
-        let evil = p.signed_by(&key, &ca, &ca_key).unwrap();
+        let evil = p.signed_by(&key, &ca).unwrap();
         let evil_path = dir.path().join("evil.crt");
         fs::write(&evil_path, evil.pem()).unwrap();
         assert!(verify(&paths.ca_cert, &evil_path, "bank.example").is_err());

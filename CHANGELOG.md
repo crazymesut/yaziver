@@ -18,6 +18,13 @@ unless a change is listed under **Changed (compatibility)**.
 
 - Demo videos (English and Turkish) in `README.md` and `README.tr.md`.
 
+### Changed
+
+- Dependencies updated: ed25519-dalek 3, rcgen 0.14, axum-server 0.9, tokio 1.55 and
+  toml_edit 0.25.22. ed25519-dalek 3 brings curve25519-dalek 5.1, which fixes
+  RUSTSEC-2026-0620, so `cargo audit` no longer ignores it. The local CA stays the same;
+  browsers do not need to trust it again.
+
 ## 0.4.0 — 2026-12-18
 
 Upgrading from 0.3.0: download the new package from the release page, or run

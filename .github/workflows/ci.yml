@@ -25,7 +25,13 @@ jobs:
       matrix:
         # ubuntu-22.04: the release is built there (oldest glibc).
         os: [ubuntu-22.04, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+        include:
+          # GitHub often has no free arm64 macOS runner and cancels the job after 15 minutes,
+          # so use the Intel ones. The job keeps its name: the rules of main require it.
+          # build.yml still runs the tests on arm64 before a release.
+          - os: macos-latest
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner || matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
