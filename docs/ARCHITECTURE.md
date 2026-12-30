@@ -34,6 +34,7 @@ embeds its web pages, translations and the client script.
 | `sites.rs`, `printers_cfg.rs`, `invite.rs` | Site, network printer, alias and "add site" link operations used by the UI |
 | `history.rs` | Print history (metadata only) as JSON lines |
 | `tray.rs`, `autostart.rs` | Tray icon and menu (macOS, Windows), start at login |
+| `instance.rs` | A second tray copy opens the management page of the running one and ends |
 | `i18n.rs` | UI and tray translations from `assets/lang/*.json` (embedded by `build.rs`) |
 | `update.rs` | Daily "is there a newer release?" check (optional) and the in-app update: download, SHA-256 check, version check, replace, restart |
 | `fuzz.rs` | Test-only randomized robustness tests (not compiled into the binary) |

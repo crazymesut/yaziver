@@ -124,7 +124,7 @@ With YaziVer running, open **http://localhost:8182/demo**. The demo page connect
 
 ## Managing sites
 
-Click the printer icon in the menu bar or tray and choose **My sites...**. A page opens in your browser. Pick your language at the top. (On Linux, open the URL printed by `yaziver ui`.)
+Click the printer icon in the menu bar or tray and choose **My sites...**, or open YaziVer again while it runs. A page opens in your browser. Pick your language at the top. (On Linux, open the URL printed by `yaziver ui`.)
 
 ### 1. Create a site (first computer, once per site)
 

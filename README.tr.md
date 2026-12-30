@@ -124,7 +124,7 @@ YaziVer çalışırken **http://localhost:8182/demo** adresini açın. Demo sayf
 
 ## Siteleri yönetme
 
-Menü çubuğundaki veya tepsideki yazıcı simgesine tıklayıp **My sites...** seçin. Tarayıcınızda bir sayfa açılır. Dili üstten seçebilirsiniz. (Linux'ta `yaziver ui` komutunun yazdığı adresi açın.)
+Menü çubuğundaki veya tepsideki yazıcı simgesine tıklayıp **My sites...** seçin ya da YaziVer çalışırken onu yeniden açın. Tarayıcınızda bir sayfa açılır. Dili üstten seçebilirsiniz. (Linux'ta `yaziver ui` komutunun yazdığı adresi açın.)
 
 ### 1. Site oluşturun (ilk bilgisayarda, site başına bir kez)
 

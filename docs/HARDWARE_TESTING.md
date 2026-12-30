@@ -37,7 +37,7 @@ For each row: what to do, what must happen. ✅ / ❌ / not tested.
 |---|---|---|
 | 1 | Install from the release package, start | Tray / menu bar icon appears; `http://localhost:8182` shows name and version |
 | 2 | `yaziver setup`, then open `https://localhost:8181` in Safari, Chrome, Firefox, Edge | No certificate warning |
-| 3 | Start a second copy | It reports that the port is in use and exits; the first keeps working |
+| 3 | Start YaziVer again while it runs | The management page opens; there is still one tray icon and the first copy keeps working. `yaziver run` instead reports that the port is in use and exits |
 | 4 | Turn on **Start at login**, log out and in | Starts by itself |
 | 5 | Windows: start `yaziver.exe` | No console window; `yaziver-cli.exe --version` works in a terminal |
 

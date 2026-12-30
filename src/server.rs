@@ -138,7 +138,10 @@ pub async fn run(cfg: Config, path: std::path::PathBuf) -> Result<()> {
         .route("/yaziver.js", get(client_js))
         .route("/demo", get(demo))
         .route("/add", get(add_page))
-        .route("/add/request", axum::routing::post(add_request))
+        .route("/add/request", axum::routing::post(add_request));
+    #[cfg(any(windows, target_os = "macos"))]
+    let app = app.route("/open", crate::instance::route(&path));
+    let app = app
         .layer(middleware::from_fn_with_state(state.clone(), host_guard))
         .with_state(state.clone());
 

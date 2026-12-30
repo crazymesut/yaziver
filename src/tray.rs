@@ -1,6 +1,6 @@
 //! Tray icon and menu (macOS menu bar / Windows notification area).
 
-use crate::{autostart, certs, config, config::Config, i18n, invite, server, ui, update};
+use crate::{autostart, certs, config, config::Config, i18n, instance, invite, server, ui, update};
 use anyhow::Result;
 use std::path::{Path, PathBuf};
 use tao::event::{Event, StartCause};
@@ -21,6 +21,13 @@ enum UserEvent {
 }
 
 pub fn run(path: PathBuf, custom_config: bool) -> Result<()> {
+    // After an update the previous version may still be ending: do not hand over to it.
+    if !update::restarted()
+        && Config::load(&path).is_ok_and(|cfg| instance::hand_over(cfg.listen, &path))
+    {
+        tracing::info!("already running: opened its management page");
+        return Ok(());
+    }
     let first_run = !custom_config && !path.exists();
     config::write_template(&path)?;
     if first_run {
@@ -43,6 +50,8 @@ pub fn run(path: PathBuf, custom_config: bool) -> Result<()> {
     let rt = tokio::runtime::Runtime::new()?;
     let (base, token) = rt.block_on(ui::start(path.clone()))?;
     let page = format!("{base}#{token}:sites");
+    let sites_page = page.clone();
+    instance::set_opener(move || open_browser(&sites_page));
     invite::set_opener(move || open_browser(&page));
     if update::restarted() {
         // Show the user that the update they started has finished.

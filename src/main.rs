@@ -6,6 +6,8 @@ mod config;
 mod fuzz;
 mod history;
 mod i18n;
+#[cfg(any(windows, target_os = "macos"))]
+mod instance;
 mod invite;
 mod printers_cfg;
 mod printing;

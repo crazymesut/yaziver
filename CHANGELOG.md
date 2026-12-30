@@ -26,6 +26,8 @@ unless a change is listed under **Changed (compatibility)**.
 
 ### Changed
 
+- Opening YaziVer while it already runs (macOS, Windows) shows its management page. Before, a
+  second tray icon appeared that said "Not running".
 - Dependencies updated: ed25519-dalek 3, rcgen 0.14, axum-server 0.9, tokio 1.55 and
   toml_edit 0.25.22. ed25519-dalek 3 brings curve25519-dalek 5.1, which fixes
   RUSTSEC-2026-0620, so `cargo audit` no longer ignores it. The local CA stays the same;
