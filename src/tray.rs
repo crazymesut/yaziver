@@ -11,6 +11,8 @@ use tray_icon::{Icon, TrayIconBuilder};
 enum UserEvent {
     Menu(MenuEvent),
     ServerStopped(String),
+    /// Ctrl+C or SIGTERM: the server has already waited for running jobs.
+    ShutDown,
     UpdateAvailable(String),
     /// Result of a check started from the menu: the newer version, if any.
     /// `manual` is true when the user asked for it with "Check now".
@@ -74,10 +76,14 @@ pub fn run(path: PathBuf, custom_config: bool) -> Result<()> {
         let _ = update_proxy.send_event(UserEvent::UpdateAvailable(v));
     });
     rt.spawn(async move {
-        if let Err(e) = server::run(cfg, path).await {
-            tracing::error!("{e:#}");
-            let _ = proxy.send_event(UserEvent::ServerStopped(format!("{e:#}")));
-        }
+        let event = match server::run(cfg, path).await {
+            Ok(()) => UserEvent::ShutDown,
+            Err(e) => {
+                tracing::error!("{e:#}");
+                UserEvent::ServerStopped(format!("{e:#}"))
+            }
+        };
+        let _ = proxy.send_event(event);
     });
 
     let text = i18n::Menu::system();
@@ -130,6 +136,10 @@ pub fn run(path: PathBuf, custom_config: bool) -> Result<()> {
                         *flow = ControlFlow::ExitWithCode(1);
                     }
                 }
+            }
+            Event::UserEvent(UserEvent::ShutDown) => {
+                tray.take();
+                *flow = ControlFlow::Exit;
             }
             Event::UserEvent(UserEvent::ServerStopped(e)) => {
                 status.set_text(format!(

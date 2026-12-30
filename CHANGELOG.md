@@ -33,6 +33,11 @@ unless a change is listed under **Changed (compatibility)**.
   RUSTSEC-2026-0620, so `cargo audit` no longer ignores it. The local CA stays the same;
   browsers do not need to trust it again.
 
+### Fixed
+
+- The tray app ends on Ctrl+C and SIGTERM. Before, the service stopped but the app stayed
+  open with its icon saying "Running".
+
 ## 0.4.0 — 2026-12-18
 
 Upgrading from 0.3.0: download the new package from the release page, or run
