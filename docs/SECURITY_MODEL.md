@@ -100,6 +100,9 @@ the site can print. A warning is logged for unsigned sites that are not loopback
   are limited to `A-Z a-z 0-9 - _ .` and values may not contain whitespace, control
   characters or commas. Raw data is passed on stdin (`lp`); PDFs go through a private
   temporary file (`tempfile`, removed afterwards).
+- The SumatraPDF in the Windows packages is an unmodified official release. The build downloads
+  it over HTTPS and stops if its SHA-256 is not the pinned one. PDFs from allowed sites are
+  parsed by it, so its security fixes need a YaziVer release.
 - Each command has a time limit (30 s queries, 2 min submit, 5 min SumatraPDF) and is killed
   when it is exceeded, so a hung CUPS cannot pile up blocked threads.
 - Raw TCP has connect and write time limits; the error says whether nothing or how many

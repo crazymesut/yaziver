@@ -26,7 +26,6 @@ Update this table when you test.
 - A receipt printer (ESC/POS), USB or network.
 - An office printer that is installed in the system (for PDF).
 - The demo page: `http://localhost:8182/demo` (needs the default `localhost` sites).
-- For Windows: SumatraPDF next to `yaziver.exe` or installed.
 
 ## Checklist
 
@@ -64,7 +63,7 @@ For each row: what to do, what must happen. ✅ / ❌ / not tested.
 | 16 | PDF with Turkish text and embedded fonts | Text correct |
 | 17 | Large PDF (20+ MB) | Prints; the page waits without a timeout error (raise `timeout` if needed) |
 | 18 | Corrupt file that starts with `%PDF-` | Error `print_failed` (or the printer's error page); YaziVer keeps running |
-| 19 | Windows without SumatraPDF | Clear `print_failed` message saying where to put SumatraPDF |
+| 19 | Windows: rename `SumatraPDF.exe` (and have none installed), print a PDF | Clear `print_failed` message saying where to put SumatraPDF |
 
 ### Failures
 
@@ -101,6 +100,16 @@ For each row: what to do, what must happen. ✅ / ❌ / not tested.
 | 38 | Homebrew install | No **Update** button; the page says to run `brew upgrade --cask yaziver` |
 | 39 | Disconnect the network, click **Update** | Download error; the installed version keeps working unchanged |
 | 40 | Tray menu **Updates (vX.Y.Z)**: **Check now**, then switch **Check automatically** off and on | **Check now** shows "up to date" (or the new version item appears and the **Updates** tab opens); the switch and the page's checkbox show the same setting |
+
+### Windows installer
+
+| # | Test | Expected |
+|---|---|---|
+| 41 | Run `YaziVer-setup.exe` on a computer that never had YaziVer | No admin prompt; YaziVer opens at the end, Windows asks to trust the certificate; a PDF prints without installing anything else |
+| 42 | Run it while an unzipped copy runs with **Start at login** on | The old copy closes; sites are kept; after logging in again only the installed copy runs |
+| 43 | Uninstall from **Installed apps**, answer **No** | Windows asks to remove the certificate; the program and start at login are gone; `%APPDATA%\yaziver` is still there |
+| 44 | Install again after #43 | Sites are back; Windows asks to trust the certificate again; `https://localhost:8181` opens without a warning |
+| 45 | Uninstall, answer **Yes** | `%APPDATA%\yaziver` is deleted |
 
 ## Report template
 

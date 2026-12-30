@@ -21,7 +21,7 @@ Web sayfanız  ──WebSocket──▶  YaziVer (kullanıcının bilgisayarı) 
 ```
 
 - Etiket ve fiş yazıcıları için ham komutlar: ZPL, EPL, ESC/POS, PCL
-- PDF yazdırma: macOS/Linux'ta CUPS, Windows'ta SumatraPDF
+- PDF yazdırma: macOS/Linux'ta CUPS, Windows'ta SumatraPDF (pakette gelir)
 - Ham TCP (9100 portu) üzerinden ağ yazıcıları
 - Site bazında izin, Ed25519 imzalı istekler, isteğe bağlı siteye özel yazıcı
 - Yazıcı takma adları: site `etiket`e basar, hangi yazıcı olduğuna her bilgisayar kendi karar verir
@@ -52,7 +52,7 @@ Web sayfanız  ──WebSocket──▶  YaziVer (kullanıcının bilgisayarı) 
 | Platform | Arayüz | Sistem yazıcıları | Durum |
 |---|---|---|---|
 | macOS | Menü çubuğu uygulaması | CUPS (`lp`, `lpstat`) | Destekleniyor |
-| Windows | Sistem tepsisi uygulaması | Windows spooler; PDF için SumatraPDF | Destekleniyor |
+| Windows | Sistem tepsisi uygulaması | Windows spooler; PDF için SumatraPDF (pakette gelir) | Destekleniyor |
 | Linux | Tepsi simgesi yok; `yaziver ui` | CUPS (`lp`, `lpstat`) | Komut satırı + yönetim sayfası |
 
 ## Kurulum
@@ -62,7 +62,8 @@ Web sayfanız  ──WebSocket──▶  YaziVer (kullanıcının bilgisayarı) 
 | Platform | Dosya |
 |---|---|
 | macOS (Apple Silicon ve Intel) | [YaziVer-macos.zip](https://github.com/crazymesut/yaziver/releases/latest/download/YaziVer-macos.zip) |
-| Windows x64 | [YaziVer-windows-x64.zip](https://github.com/crazymesut/yaziver/releases/latest/download/YaziVer-windows-x64.zip) |
+| Windows x64 | [YaziVer-setup.exe](https://github.com/crazymesut/yaziver/releases/latest/download/YaziVer-setup.exe) (kurulum dosyası) |
+| Windows x64, kurmadan | [YaziVer-windows-x64.zip](https://github.com/crazymesut/yaziver/releases/latest/download/YaziVer-windows-x64.zip) |
 | Linux x64 | [YaziVer-linux-x64.tar.gz](https://github.com/crazymesut/yaziver/releases/latest/download/YaziVer-linux-x64.tar.gz) |
 
 Tüm sürümler ve checksum'lar [releases sayfasında](https://github.com/crazymesut/yaziver/releases).
@@ -96,10 +97,17 @@ Uygulamayı ilk açılıştan *önce* kalıcı yerine taşıyın: açılışta b
 
 ### Windows
 
-1. Zip'i indirip kalıcı bir klasöre açın ve `yaziver.exe` dosyasına çift tıklayın. İlk açılışta Windows mavi bir pencere gösterirse **Ek bilgi → Yine de çalıştır** deyin. Konsol penceresi olmadan, sistem tepsisinde çalışır. [Komut satırı](#komut-satırı) için aynı klasördeki `yaziver-cli.exe` dosyasını kullanın.
-2. PDF yazdırmak için [SumatraPDF](https://www.sumatrapdfreader.org/) portable sürümünü `SumatraPDF.exe` adıyla yanına koyun ya da ayarlarda `[pdf] sumatra_path` verin.
+1. `YaziVer-setup.exe` dosyasını indirip açın. Windows mavi bir pencere gösterirse **Ek bilgi → Yine de çalıştır** deyin.
+2. **Kur**, ardından **Bitti** düğmesine tıklayın. İlk açılışta Windows, YaziVer'in yerel sertifikasına güvenilip güvenilmeyeceğini sorar: **Evet** deyin.
+3. Sistem tepsisinde bir yazıcı simgesi belirir. YaziVer, oturum açtığınızda kendiliğinden başlar (menüden kapatabilirsiniz).
 
-Ham yazdırma için SumatraPDF gerekmez.
+Başka bir şey indirmeniz gerekmez: PDF'leri basan [SumatraPDF](https://www.sumatrapdfreader.org/) pakette gelir. Başka bir kopyasını kullanmak için ayarlarda `[pdf] sumatra_path` verin.
+
+YaziVer yalnızca sizin kullanıcınız için, `%LOCALAPPDATA%\Programs\YaziVer` klasörüne, yönetici hakkı istemeden kurulur. [Komut satırı](#komut-satırı) için bu klasördeki `yaziver-cli.exe` dosyasını kullanın.
+
+**Kurmadan kullanmak için:** zip'i kalıcı bir klasöre açın ve `yaziver.exe` dosyasına çift tıklayın.
+
+**Zip'ten kurulum dosyasına geçmek için:** kurulum dosyasını çalıştırın. Çalışan YaziVer'i kapatır, bu yüzden o sırada baskı yapmayın. Siteleriniz ve sertifikalarınız korunur, otomatik başlatma kurulan kopyaya geçer. Ardından eski klasörü silebilirsiniz. `config.toml` dosyanız `yaziver.exe` dosyasının yanındaysa, önce onu `certs` klasörüyle birlikte `%APPDATA%\yaziver\` içine kopyalayın.
 
 ### Linux
 
@@ -596,11 +604,15 @@ Tehdit modeli, her kontrolün neye karşı koruduğu ve neye karşı korumadığ
 | `signature_expired` | Bilgisayarın saatini kontrol edin |
 | Tarayıcı yerel ağ izni soruyor | **İzin ver** deyin |
 | Chrome'da çalışıyor, Safari'de çalışmıyor | Safari `wss://` ister. `yaziver trust-ca` çalıştırın |
-| Windows'ta PDF basmıyor | `SumatraPDF.exe` dosyasını `yaziver.exe` yanına koyun ya da `pdf.sumatra_path` verin |
+| Windows'ta PDF basmıyor | `SumatraPDF.exe`, `yaziver.exe` dosyasının yanında olmalı; 0.4.0 ve önceki paketlerde yoktur. YaziVer'i güncelleyin ya da `pdf.sumatra_path` verin |
 | Bir etiket iki kez basıldı | Sayfa `timeout`/`disconnected` sonrası tekrar denedi. Tekrar denemeden önce `e.outcomeUnknown` değerine bakın, bkz. [Hata kodları](#hata-kodları) |
 | Menüde **Not running** yazıyor | Genellikle 8182 portunu başka bir program kullanıyordur. `listen` değerini değiştirin, yeniden başlatın ve yeni adresi istemciye `url` olarak verin |
 
 ## Kaldırma
+
+**Windows'ta `YaziVer-setup.exe` ile kurduysanız:** **Ayarlar → Uygulamalar → Yüklü uygulamalar** bölümünden YaziVer'i kaldırın. Sertifika güveni (Windows onayınızı ister) ve otomatik başlatma da kaldırılır. Sitelerinizin, sertifikalarınızın ve yazdırma geçmişinizin silinip silinmeyeceği size sorulur.
+
+**Diğer durumlarda:**
 
 1. Menüden **Start at login** seçeneğini kapatın, sonra **Quit** deyin.
 2. Sertifika güvenini kaldırın: `yaziver untrust-ca`
@@ -647,11 +659,15 @@ codesign --force -s - "$APP"   # ad-hoc imza
 
 Çıkan uygulama, derlediğiniz mimari içindir.
 
+### Windows kurulum dosyasını derleme
+
+[installer/yaziver.iss](installer/yaziver.iss) bir [Inno Setup 6](https://jrsoftware.org/isinfo.php) betiğidir. [build.yml](.github/workflows/build.yml) içindeki `windows` işi, paketlenecek klasörü hazırlar, kurulum dosyasını derler, kurmayı ve kaldırmayı test eder. Bir daldan kurulum dosyası almak için bu workflow'u elle çalıştırıp `windows` artifact'ini indirin.
+
 ### CI
 
 [.github/workflows/ci.yml](.github/workflows/ci.yml) her push ve pull request'te çalışır: Linux, macOS ve Windows'ta biçim kontrolü, Clippy, birim ve entegrasyon testleri ve release derlemesi; JavaScript testleri, TypeScript tanımları ve npm paket içeriği; ve `cargo audit`.
 
-[.github/workflows/build.yml](.github/workflows/build.yml); Windows x64, macOS (universal) ve Linux x64 paketlerini derler. `v*` etiketlerinde veya elle çalışır, paketleri workflow artifact'i olarak yükler. `v*` etiketinde ayrıca `SHA256SUMS.txt` ve imzalı derleme kaynağı kanıtı (build provenance attestation) ile GitHub Release olarak yayınlar. İndirdiğiniz dosyayı kontrol etmek için:
+[.github/workflows/build.yml](.github/workflows/build.yml); Windows x64 (zip ve kurulum dosyası), macOS (universal) ve Linux x64 paketlerini derler. `v*` etiketlerinde veya elle çalışır, paketleri workflow artifact'i olarak yükler. `v*` etiketinde ayrıca `SHA256SUMS.txt` ve imzalı derleme kaynağı kanıtı (build provenance attestation) ile GitHub Release olarak yayınlar. İndirdiğiniz dosyayı kontrol etmek için:
 
 ```bash
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing
@@ -667,6 +683,7 @@ gh attestation verify YaziVer-macos.zip --repo crazymesut/yaziver
 | `assets/ui.html`, `assets/demo.html` | Yönetim ve demo sayfaları, binary içine gömülür |
 | `assets/lang/` | Çeviriler, dil başına bir JSON dosyası. Yeni dil için `en.json` dosyasını `xx.json` olarak kopyalayın, çevirin ve yeniden derleyin |
 | `assets/icons/` | Uygulama, tepsi ve Windows ikonları |
+| `installer/` | Windows kurulum betiği ve SumatraPDF lisansı |
 | `examples/` | HTML, JavaScript, Vue, React, Angular ve Laravel örnekleri |
 | `tests/` | Entegrasyon testleri (gerçek servis, sahte yazıcılar) ve `tests/js/` istemci testleri |
 | `docs/` | Mimari, güvenlik modeli, donanım test listesi |
@@ -675,6 +692,8 @@ gh attestation verify YaziVer-macos.zip --repo crazymesut/yaziver
 ## Lisans
 
 [MIT](LICENSE)
+
+Windows paketlerinde ayrıca [SumatraPDF](https://github.com/sumatrapdfreader/sumatrapdf) programının değiştirilmemiş bir kopyası bulunur. Ayrı bir programdır ve lisansı GPLv3'tür. Bkz. [installer/SumatraPDF-LICENSE.txt](installer/SumatraPDF-LICENSE.txt).
 
 ## Yapımcı
 

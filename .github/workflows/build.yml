@@ -58,6 +58,11 @@ jobs:
 
   windows:
     runs-on: windows-latest
+    env:
+      # Shipped next to yaziver.exe for PDF printing. To update it: change both values and the
+      # version in installer/SumatraPDF-LICENSE.txt, then print a PDF on Windows.
+      SUMATRA_VERSION: 3.6.1
+      SUMATRA_SHA256: 98b33a518d42986856d225064b0cd2d3643ecf78cbf84ab873d26cc51877a544
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -87,7 +92,75 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "yaziver-cli.exe does not run" }
           $p = Start-Process out/YaziVer/yaziver.exe -ArgumentList --version -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "yaziver.exe does not run" }
+      - name: Add SumatraPDF
+        shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP/sumatra.zip"
+          $name = "SumatraPDF-$env:SUMATRA_VERSION-64"
+          curl.exe -fsSL --retry 3 -o $zip "https://www.sumatrapdfreader.org/dl/rel/$env:SUMATRA_VERSION/$name.zip"
+          if ($LASTEXITCODE -ne 0) { throw "could not download SumatraPDF" }
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash
+          if ($hash -ne $env:SUMATRA_SHA256) { throw "unexpected SumatraPDF checksum: $hash" }
+          Expand-Archive $zip "$env:RUNNER_TEMP/sumatra"
+          Copy-Item "$env:RUNNER_TEMP/sumatra/$name.exe" out/YaziVer/SumatraPDF.exe
+          Copy-Item installer/SumatraPDF-LICENSE.txt out/YaziVer/
+          if (-not (Select-String -Quiet -SimpleMatch "SumatraPDF $env:SUMATRA_VERSION," out/YaziVer/SumatraPDF-LICENSE.txt)) {
+            throw "installer/SumatraPDF-LICENSE.txt is for another version"
+          }
+      - name: Build the zip and the installer
+        shell: pwsh
+        run: |
+          # In-app updates read the zip: keep its name and layout.
           Compress-Archive -Path out/YaziVer -DestinationPath dist/YaziVer-windows-x64.zip
+          $version = (& out/YaziVer/yaziver-cli.exe --version) -replace '^yaziver ', ''
+          $iscc = Get-ChildItem "${env:ProgramFiles(x86)}/Inno Setup */ISCC.exe", "$env:ProgramFiles/Inno Setup */ISCC.exe" -ErrorAction Ignore | Select-Object -Last 1
+          if (-not $iscc) { throw "Inno Setup is not installed on this runner" }
+          & $iscc.FullName /Qp "/DAppVersion=$version" "/DSourceDir=$PWD/out/YaziVer" "/O$PWD/dist" installer/yaziver.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
+      - name: Test the installer
+        # Silent, so without the certificate steps: Windows asks the user to confirm those.
+        shell: pwsh
+        run: |
+          $app = "$env:LOCALAPPDATA/Programs/YaziVer"
+          $link = "$env:APPDATA/Microsoft/Windows/Start Menu/Programs/YaziVer.lnk"
+          $run = 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Run'
+          $expected = & out/YaziVer/yaziver-cli.exe --version
+          function Invoke-Silent($exe) {
+            $p = Start-Process $exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "$exe failed ($($p.ExitCode))" }
+          }
+          function Assert($what, $ok) {
+            if (-not $ok) { throw "failed: $what" }
+            Write-Output "ok: $what"
+          }
+          function Start-Service-Copy {
+            Start-Process "$app/yaziver-cli.exe" -ArgumentList '--config', "$env:RUNNER_TEMP/yaziver-test/config.toml", 'run' -PassThru
+            Start-Sleep 2
+          }
+
+          # Start at login of an unzipped copy must move to the installed one.
+          if (-not (Test-Path $run)) { New-Item $run | Out-Null }
+          Set-ItemProperty $run YaziVer '"C:\old\yaziver.exe" app'
+          Invoke-Silent dist/YaziVer-setup.exe
+          Assert 'installed version' ((& "$app/yaziver-cli.exe" --version) -eq $expected)
+          Assert 'SumatraPDF is installed' (Test-Path "$app/SumatraPDF.exe")
+          Assert 'Start menu shortcut' (Test-Path $link)
+          Assert 'start at login' ((Get-ItemPropertyValue $run YaziVer) -eq "`"$((Get-Item $app).FullName)\yaziver.exe`" app")
+
+          $service = Start-Service-Copy
+          Assert 'the service runs' (-not $service.HasExited)
+          Invoke-Silent dist/YaziVer-setup.exe
+          Assert 'setup stops a running YaziVer' $service.HasExited
+
+          $service = Start-Service-Copy
+          Assert 'the service runs again' (-not $service.HasExited)
+          # What an in-app update leaves behind until the next start.
+          Set-Content "$app/yaziver.exe.yaziver-old-1" old
+          Invoke-Silent "$app/unins000.exe"
+          Assert 'uninstalling stops a running YaziVer' $service.HasExited
+          Assert 'the folder is removed' (-not (Test-Path $app))
+          Assert 'the shortcut is removed' (-not (Test-Path $link))
+          Assert 'start at login is removed' (-not (Get-ItemProperty $run).PSObject.Properties['YaziVer'])
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows

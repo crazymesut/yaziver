@@ -16,6 +16,12 @@ unless a change is listed under **Changed (compatibility)**.
 
 ### Added
 
+- Windows installer, `YaziVer-setup.exe`. It installs for the current user without admin
+  rights, adds a Start menu shortcut and an uninstaller, and takes over from an unzipped copy
+  (sites, certificates and start at login are kept). In-app updates work as before.
+- The Windows packages include SumatraPDF 3.6.1, so PDF printing works without downloading
+  anything else. Updating in the app adds it too, and replaces a `SumatraPDF.exe` you put next
+  to `yaziver.exe`. `pdf.sumatra_path` still takes precedence.
 - Demo videos (English and Turkish) in `README.md` and `README.tr.md`.
 
 ### Changed
