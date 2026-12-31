@@ -6,6 +6,11 @@ unless a change is listed under **Changed (compatibility)**.
 
 ## Unreleased
 
+## 0.5.0 — 2026-12-31
+
+Upgrading from 0.4.0: use the management page's **Updates** tab, or
+`brew upgrade --cask yaziver`. On Windows you can also run the new `YaziVer-setup.exe`.
+
 ### Security
 
 - In-app updates check that `SHA256SUMS.txt` is signed with the YaziVer release key
