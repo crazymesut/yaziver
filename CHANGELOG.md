@@ -6,6 +6,11 @@ unless a change is listed under **Changed (compatibility)**.
 
 ## Unreleased
 
+## 0.5.0 — 2026-12-31
+
+Upgrading from 0.4.0: use the management page's **Updates** tab, or
+`brew upgrade --cask yaziver`. On Windows you can also run the new `YaziVer-setup.exe`.
+
 ### Security
 
 - In-app updates check that `SHA256SUMS.txt` is signed with the YaziVer release key
@@ -16,14 +21,27 @@ unless a change is listed under **Changed (compatibility)**.
 
 ### Added
 
+- Windows installer, `YaziVer-setup.exe`. It installs for the current user without admin
+  rights, adds a Start menu shortcut and an uninstaller, and takes over from an unzipped copy
+  (sites, certificates and start at login are kept). In-app updates work as before.
+- The Windows packages include SumatraPDF 3.6.1, so PDF printing works without downloading
+  anything else. Updating in the app adds it too, and replaces a `SumatraPDF.exe` you put next
+  to `yaziver.exe`. `pdf.sumatra_path` still takes precedence.
 - Demo videos (English and Turkish) in `README.md` and `README.tr.md`.
 
 ### Changed
 
+- Opening YaziVer while it already runs (macOS, Windows) shows its management page. Before, a
+  second tray icon appeared that said "Not running".
 - Dependencies updated: ed25519-dalek 3, rcgen 0.14, axum-server 0.9, tokio 1.55 and
   toml_edit 0.25.22. ed25519-dalek 3 brings curve25519-dalek 5.1, which fixes
   RUSTSEC-2026-0620, so `cargo audit` no longer ignores it. The local CA stays the same;
   browsers do not need to trust it again.
+
+### Fixed
+
+- The tray app ends on Ctrl+C and SIGTERM. Before, the service stopped but the app stayed
+  open with its icon saying "Running".
 
 ## 0.4.0 — 2026-12-18
 

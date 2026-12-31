@@ -100,6 +100,9 @@ the site can print. A warning is logged for unsigned sites that are not loopback
   are limited to `A-Z a-z 0-9 - _ .` and values may not contain whitespace, control
   characters or commas. Raw data is passed on stdin (`lp`); PDFs go through a private
   temporary file (`tempfile`, removed afterwards).
+- The SumatraPDF in the Windows packages is an unmodified official release. The build downloads
+  it over HTTPS and stops if its SHA-256 is not the pinned one. PDFs from allowed sites are
+  parsed by it, so its security fixes need a YaziVer release.
 - Each command has a time limit (30 s queries, 2 min submit, 5 min SumatraPDF) and is killed
   when it is exceeded, so a hung CUPS cannot pile up blocked threads.
 - Raw TCP has connect and write time limits; the error says whether nothing or how many
@@ -118,8 +121,12 @@ the site can print. A warning is logged for unsigned sites that are not loopback
 
 ### 6. Management page
 
-- Runs on a separate random port on `127.0.0.1`, opened only from the tray menu (or printed
-  by `yaziver ui`).
+- Runs on a separate random port on `127.0.0.1`, opened from the tray menu or by starting
+  YaziVer again (or printed by `yaziver ui`).
+- Starting it again sends `POST /open` to the service port, which only makes the running copy
+  open its page; the answer contains neither the address nor the token. It needs a custom
+  header with a hash of the config file's path, so websites cannot send it (CORS preflight,
+  as below) and copies of other users or with another config do not react.
 - Every API call needs the `X-YaziVer-Token` header with a random token that changes on each
   launch (compared in constant time). A custom header cannot be sent cross-origin without a
   CORS preflight, which the page does not answer, so other sites cannot call it (no CSRF).

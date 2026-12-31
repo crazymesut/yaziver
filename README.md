@@ -21,7 +21,7 @@ Your web page  ──WebSocket──▶  YaziVer (user's computer)  ──▶  U
 ```
 
 - Raw commands for label and receipt printers: ZPL, EPL, ESC/POS, PCL
-- PDF printing: CUPS on macOS/Linux, SumatraPDF on Windows
+- PDF printing: CUPS on macOS/Linux, SumatraPDF (included) on Windows
 - Network printers over raw TCP (port 9100)
 - Per-site permission, Ed25519-signed requests, optional per-site printer lock
 - Printer aliases: a site prints to `label`, each computer decides which printer that is
@@ -52,7 +52,7 @@ Your web page  ──WebSocket──▶  YaziVer (user's computer)  ──▶  U
 | Platform | Interface | System printing | Status |
 |---|---|---|---|
 | macOS | Menu bar app | CUPS (`lp`, `lpstat`) | Supported |
-| Windows | System tray app | Windows spooler; SumatraPDF for PDF | Supported |
+| Windows | System tray app | Windows spooler; SumatraPDF (included) for PDF | Supported |
 | Linux | No tray icon; `yaziver ui` | CUPS (`lp`, `lpstat`) | Command line + management page |
 
 ## Installation
@@ -62,7 +62,8 @@ Your web page  ──WebSocket──▶  YaziVer (user's computer)  ──▶  U
 | Platform | File |
 |---|---|
 | macOS (Apple Silicon and Intel) | [YaziVer-macos.zip](https://github.com/crazymesut/yaziver/releases/latest/download/YaziVer-macos.zip) |
-| Windows x64 | [YaziVer-windows-x64.zip](https://github.com/crazymesut/yaziver/releases/latest/download/YaziVer-windows-x64.zip) |
+| Windows x64 | [YaziVer-setup.exe](https://github.com/crazymesut/yaziver/releases/latest/download/YaziVer-setup.exe) (installer) |
+| Windows x64, without installing | [YaziVer-windows-x64.zip](https://github.com/crazymesut/yaziver/releases/latest/download/YaziVer-windows-x64.zip) |
 | Linux x64 | [YaziVer-linux-x64.tar.gz](https://github.com/crazymesut/yaziver/releases/latest/download/YaziVer-linux-x64.tar.gz) |
 
 All versions and checksums are on the [releases page](https://github.com/crazymesut/yaziver/releases).
@@ -96,10 +97,17 @@ Move the app to its final location *before* the first launch: start at login rec
 
 ### Windows
 
-1. Download and extract the zip into a permanent folder, then double-click `yaziver.exe`. If Windows shows a blue window on first launch, click **More info → Run anyway**. It runs in the system tray, without a console window. For the [command line](#command-line), use `yaziver-cli.exe` from the same folder.
-2. For PDF printing, put the portable [SumatraPDF](https://www.sumatrapdfreader.org/) next to it as `SumatraPDF.exe`, or set `[pdf] sumatra_path` in the config.
+1. Download and open `YaziVer-setup.exe`. If Windows shows a blue window, click **More info → Run anyway**.
+2. Click **Install**, then **Finish**. On first launch, Windows asks whether to trust YaziVer's local certificate: click **Yes**.
+3. A printer icon appears in the system tray. YaziVer starts by itself when you log in (you can turn this off from the menu).
 
-Raw printing does not need SumatraPDF.
+Nothing else is needed: [SumatraPDF](https://www.sumatrapdfreader.org/), which prints the PDFs, is included. To use another copy, set `[pdf] sumatra_path` in the config.
+
+YaziVer is installed for your user only, in `%LOCALAPPDATA%\Programs\YaziVer`, without admin rights. For the [command line](#command-line), use `yaziver-cli.exe` in that folder.
+
+**Without installing:** extract the zip into a permanent folder and double-click `yaziver.exe`.
+
+**Moving from the zip to the installer:** run the installer. It closes the running YaziVer, so do not print meanwhile. Your sites and certificates are kept, and start at login switches to the installed copy. You can then delete the old folder. If you keep a `config.toml` next to `yaziver.exe`, copy it to `%APPDATA%\yaziver\` first, together with the `certs` folder.
 
 ### Linux
 
@@ -116,7 +124,7 @@ With YaziVer running, open **http://localhost:8182/demo**. The demo page connect
 
 ## Managing sites
 
-Click the printer icon in the menu bar or tray and choose **My sites...**. A page opens in your browser. Pick your language at the top. (On Linux, open the URL printed by `yaziver ui`.)
+Click the printer icon in the menu bar or tray and choose **My sites...**, or open YaziVer again while it runs. A page opens in your browser. Pick your language at the top. (On Linux, open the URL printed by `yaziver ui`.)
 
 ### 1. Create a site (first computer, once per site)
 
@@ -596,11 +604,15 @@ The threat model, what each check protects against and what it does not, is in [
 | `signature_expired` | Check the clock of the computer |
 | Browser asks about local network access | Click **Allow** |
 | Works in Chrome but not in Safari | Safari needs `wss://`. Run `yaziver trust-ca` |
-| PDF does not print on Windows | Put `SumatraPDF.exe` next to `yaziver.exe` or set `pdf.sumatra_path` |
+| PDF does not print on Windows | `SumatraPDF.exe` must be next to `yaziver.exe`; packages up to 0.4.0 do not include it. Update YaziVer, or set `pdf.sumatra_path` |
 | A label printed twice | The page retried after `timeout`/`disconnected`. Check `e.outcomeUnknown` before retrying, see [Error codes](#error-codes) |
 | Menu says **Not running** | Usually port 8182 is taken by another program. Change `listen`, restart, and pass the new address as `url` to the client |
 
 ## Uninstalling
+
+**Windows, installed with `YaziVer-setup.exe`:** open **Settings → Apps → Installed apps** and uninstall YaziVer. This also removes the certificate trust (Windows asks you to confirm) and start at login. You are asked whether to delete your sites, certificates and print history too.
+
+**Otherwise:**
 
 1. Turn off **Start at login** in the menu, then choose **Quit**.
 2. Remove the certificate trust: `yaziver untrust-ca`
@@ -647,11 +659,15 @@ codesign --force -s - "$APP"   # ad-hoc signature
 
 The result is for the architecture you build on.
 
+### Building the Windows installer
+
+[installer/yaziver.iss](installer/yaziver.iss) is an [Inno Setup 6](https://jrsoftware.org/isinfo.php) script. The `windows` job in [build.yml](.github/workflows/build.yml) prepares the folder it packs, builds the installer and tests installing and uninstalling. To get an installer from a branch, run that workflow by hand and download the `windows` artifact.
+
 ### CI
 
 [.github/workflows/ci.yml](.github/workflows/ci.yml) runs on every push and pull request: formatting, Clippy, unit and integration tests and a release build on Linux, macOS and Windows; the JavaScript tests, the TypeScript definitions and the npm package contents; and `cargo audit`.
 
-[.github/workflows/build.yml](.github/workflows/build.yml) builds packages for Windows x64, macOS (universal) and Linux x64. It runs on `v*` tags or manually, and uploads the packages as workflow artifacts. A `v*` tag also publishes them as a GitHub Release with `SHA256SUMS.txt` and a signed build provenance attestation. To check a download:
+[.github/workflows/build.yml](.github/workflows/build.yml) builds packages for Windows x64 (zip and installer), macOS (universal) and Linux x64. It runs on `v*` tags or manually, and uploads the packages as workflow artifacts. A `v*` tag also publishes them as a GitHub Release with `SHA256SUMS.txt` and a signed build provenance attestation. To check a download:
 
 ```bash
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing
@@ -667,6 +683,7 @@ gh attestation verify YaziVer-macos.zip --repo crazymesut/yaziver
 | `assets/ui.html`, `assets/demo.html` | Management and demo pages, embedded in the binary |
 | `assets/lang/` | Translations, one JSON file per language. To add a language, copy `en.json` to `xx.json`, translate it and rebuild |
 | `assets/icons/` | App, tray and Windows icons |
+| `installer/` | Windows installer script and the SumatraPDF license |
 | `examples/` | HTML, JavaScript, Vue, React, Angular and Laravel examples |
 | `tests/` | Integration tests (real service, fake printers) and `tests/js/` client tests |
 | `docs/` | Architecture, security model, hardware test checklist |
@@ -675,6 +692,8 @@ gh attestation verify YaziVer-macos.zip --repo crazymesut/yaziver
 ## License
 
 [MIT](LICENSE)
+
+The Windows packages also contain an unmodified copy of [SumatraPDF](https://github.com/sumatrapdfreader/sumatrapdf), a separate program under the GPLv3. See [installer/SumatraPDF-LICENSE.txt](installer/SumatraPDF-LICENSE.txt).
 
 ## Author
 

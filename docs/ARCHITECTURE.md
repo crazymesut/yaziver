@@ -34,6 +34,7 @@ embeds its web pages, translations and the client script.
 | `sites.rs`, `printers_cfg.rs`, `invite.rs` | Site, network printer, alias and "add site" link operations used by the UI |
 | `history.rs` | Print history (metadata only) as JSON lines |
 | `tray.rs`, `autostart.rs` | Tray icon and menu (macOS, Windows), start at login |
+| `instance.rs` | A second tray copy opens the management page of the running one and ends |
 | `i18n.rs` | UI and tray translations from `assets/lang/*.json` (embedded by `build.rs`) |
 | `update.rs` | Daily "is there a newer release?" check (optional) and the in-app update: download, SHA-256 check, version check, replace, restart |
 | `fuzz.rs` | Test-only randomized robustness tests (not compiled into the binary) |
@@ -103,8 +104,9 @@ parser that sees untrusted data, plus a differential test of the origin matcher)
 
 `.github/workflows/build.yml` runs on a `v*` tag: tests, release builds for macOS (universal
 `.app`, ad-hoc signed), Windows x64 (static CRT; `yaziver.exe` without a console window and
-`yaziver-cli.exe` with one) and Linux x64 (built on Ubuntu 22.04 for an older glibc), then a
-GitHub Release with `SHA256SUMS.txt` and a build provenance attestation.
+`yaziver-cli.exe` with one; as a zip and as `YaziVer-setup.exe`) and Linux x64 (built on
+Ubuntu 22.04 for an older glibc), then a GitHub Release with `SHA256SUMS.txt` and a build
+provenance attestation.
 
 In-app updates (`update.rs`) depend on the release format. Installed copies download
 `SHA256SUMS.txt`, its signature `SHA256SUMS.txt.sig` (base64 Ed25519 over the file's bytes,
@@ -114,6 +116,16 @@ and `YaziVer-macos.zip` / `YaziVer-windows-x64.zip` /
 `YaziVer/yaziver-cli.exe` or `YaziVer/yaziver` inside, with `--version` printing exactly
 `yaziver X.Y.Z`. Renaming a package or changing its layout breaks updating from older
 versions: keep them, or keep the old names alongside.
+
+The Windows packages include SumatraPDF. Its version and SHA-256 are pinned in `build.yml`;
+a new SumatraPDF reaches users only with a YaziVer release.
+
+`YaziVer-setup.exe` (`installer/yaziver.iss`, Inno Setup) installs the files of the zip for the
+current user in `%LOCALAPPDATA%\Programs\YaziVer`. In-app updates replace those files from the
+zip, as in an unzipped folder, so the install folder must stay writable without admin rights.
+The uninstaller removes only the files the installer knows: when a release adds a file to the
+zip, copies updated in-app keep that file after uninstalling unless it is listed in
+`[UninstallDelete]`.
 
 The Homebrew cask in `Casks/yaziver.rb` pins the macOS zip's SHA-256; update `version` and
 `sha256` together after each release (the value is in the release's `SHA256SUMS.txt`).
